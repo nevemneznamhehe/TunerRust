@@ -1,6 +1,6 @@
 {
   "name": "tunerust",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "TuneRust desktop music player",
   "private": true,
   "author": {
@@ -9,8 +9,10 @@
   },
   "license": "MIT",
   "scripts": {
+    "predev": "node scripts/prepare-ytdlp.mjs",
     "dev": "tauri dev",
     "dev:renderer": "vite --port 5173",
+    "prebuild": "node scripts/prepare-ytdlp.mjs",
     "build": "tauri build",
     "build:renderer": "vite build",
     "build:rust": "cargo build --manifest-path src-tauri/Cargo.toml",

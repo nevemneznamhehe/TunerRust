@@ -1,5 +1,6 @@
 use serde_json::{json, Value};
 use std::{
+    collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
     sync::Mutex,
@@ -31,8 +32,57 @@ impl Store {
     pub fn get_state(&self) -> Result<Value, String> {
         self.data
             .lock()
-            .map(|data| data.clone())
+            .map(|data| {
+                let mut state = data.clone();
+                if let Some(preferences) =
+                    state.get_mut("preferences").and_then(Value::as_object_mut)
+                {
+                    preferences.remove("lastfmSessionKey");
+                    preferences.remove("spotifyAccessToken");
+                    preferences.remove("spotifyRefreshToken");
+                    preferences.remove("spotifySpDc");
+                }
+                state
+            })
             .map_err(|_| "Library data lock was poisoned".to_string())
+    }
+
+    pub fn get_spotify_session(&self) -> Result<Value, String> {
+        let data = self
+            .data
+            .lock()
+            .map_err(|_| "Library data lock was poisoned".to_string())?;
+        let preferences = data.get("preferences").and_then(Value::as_object);
+        Ok(json!({
+            "accessToken": preferences.and_then(|values| values.get("spotifyAccessToken")).cloned().unwrap_or(Value::Null),
+            "refreshToken": preferences.and_then(|values| values.get("spotifyRefreshToken")).cloned().unwrap_or(Value::Null),
+            "spDc": preferences.and_then(|values| values.get("spotifySpDc")).cloned().unwrap_or(Value::Null),
+            "expiresAt": preferences.and_then(|values| values.get("spotifyTokenExpiresAt")).cloned().unwrap_or(Value::Null),
+            "user": preferences.and_then(|values| values.get("spotifyUser")).cloned().unwrap_or(Value::Null)
+        }))
+    }
+
+    pub fn get_lastfm_session(&self) -> Result<Option<(String, String)>, String> {
+        let data = self
+            .data
+            .lock()
+            .map_err(|_| "Library data lock was poisoned".to_string())?;
+        let preferences = data.get("preferences").and_then(Value::as_object);
+        let username = preferences
+            .and_then(|preferences| preferences.get("lastfmUsername"))
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .trim();
+        let session_key = preferences
+            .and_then(|preferences| preferences.get("lastfmSessionKey"))
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .trim();
+        if username.is_empty() || session_key.is_empty() {
+            Ok(None)
+        } else {
+            Ok(Some((username.to_string(), session_key.to_string())))
+        }
     }
 
     pub fn toggle_favorite(&self, track: &Value) -> Result<Value, String> {
@@ -122,6 +172,8 @@ impl Store {
     pub fn record_play(&self, track: &Value) -> Result<Value, String> {
         let id = string_field(track, "id")?;
         self.update(|data| {
+            let event_id = format!("play-{}", Uuid::new_v4());
+            let played_at = now_millis();
             let play_stats = data["playStats"]
                 .as_object_mut()
                 .ok_or_else(|| "Listening statistics have invalid data".to_string())?;
@@ -130,17 +182,161 @@ impl Store {
                 .or_insert_with(|| json!({"track": track, "playCount": 0, "lastPlayedAt": 0}));
             stat["track"] = track.clone();
             stat["playCount"] = json!(stat["playCount"].as_u64().unwrap_or(0) + 1);
-            stat["lastPlayedAt"] = json!(now_millis());
+            stat["lastPlayedAt"] = json!(played_at);
 
             let history = array_mut(data, "history");
             history.retain(|item| item["id"] != track["id"]);
             history.insert(0, track.clone());
             history.truncate(30);
-            let listened = data["totalListeningSeconds"].as_f64().unwrap_or(0.0)
-                + track["duration"].as_f64().unwrap_or(0.0);
-            data["totalListeningSeconds"] = json!(listened);
-            Ok(Value::Null)
+
+            array_mut(data, "listeningEvents").insert(
+                0,
+                json!({
+                    "id": event_id,
+                    "track": {
+                        "id": track["id"],
+                        "title": track["title"],
+                        "artist": track["artist"],
+                        "album": track["album"],
+                        "source": track["source"]
+                    },
+                    "playedAt": played_at,
+                    "listenedSeconds": 0
+                }),
+            );
+            Ok(json!({
+                "playStats": data["playStats"],
+                "totalListeningSeconds": data["totalListeningSeconds"],
+                "playEventId": event_id
+            }))
         })
+    }
+
+    pub fn record_listening_time(
+        &self,
+        event_id: &Value,
+        seconds: &Value,
+    ) -> Result<Value, String> {
+        let event_id = event_id
+            .as_str()
+            .filter(|value| !value.is_empty())
+            .ok_or_else(|| "Listening event id must be a non-empty string".to_string())?;
+        let seconds = seconds
+            .as_f64()
+            .filter(|value| value.is_finite() && *value > 0.0 && *value <= 60.0)
+            .ok_or_else(|| "Listening time must be between 0 and 60 seconds".to_string())?;
+        self.update(|data| {
+            let event = array_mut(data, "listeningEvents")
+                .iter_mut()
+                .find(|event| event["id"].as_str() == Some(event_id))
+                .ok_or_else(|| format!("Listening event `{event_id}` was not found"))?;
+            event["listenedSeconds"] =
+                json!(event["listenedSeconds"].as_f64().unwrap_or(0.0) + seconds);
+            let total = data["totalListeningSeconds"].as_f64().unwrap_or(0.0) + seconds;
+            data["totalListeningSeconds"] = json!(total);
+            Ok(json!({"totalListeningSeconds": total}))
+        })
+    }
+
+    pub fn get_recap(&self, start_ms: &Value, end_ms: &Value) -> Result<Value, String> {
+        let start_ms = start_ms
+            .as_f64()
+            .filter(|value| value.is_finite())
+            .ok_or_else(|| "Recap start must be a timestamp in milliseconds".to_string())?;
+        let end_ms = end_ms
+            .as_f64()
+            .filter(|value| value.is_finite() && *value > start_ms)
+            .ok_or_else(|| "Recap end must be after its start".to_string())?;
+        let data = self
+            .data
+            .lock()
+            .map_err(|_| "Library data lock was poisoned".to_string())?;
+
+        let mut play_count = 0;
+        let mut listening_seconds = 0.0;
+        let mut tracks: BTreeMap<String, (Value, u64, f64)> = BTreeMap::new();
+        let mut artists: BTreeMap<String, (u64, f64)> = BTreeMap::new();
+        for event in data["listeningEvents"]
+            .as_array()
+            .ok_or_else(|| "Listening events have invalid data".to_string())?
+        {
+            let Some(played_at) = event["playedAt"].as_f64() else {
+                continue;
+            };
+            if played_at < start_ms || played_at >= end_ms {
+                continue;
+            }
+            let track = &event["track"];
+            let Some(id) = track["id"].as_str() else {
+                continue;
+            };
+            let seconds = event["listenedSeconds"].as_f64().unwrap_or(0.0);
+            let artist = track["artist"]
+                .as_str()
+                .filter(|artist| !artist.is_empty())
+                .unwrap_or("Unknown artist")
+                .to_string();
+
+            play_count += 1;
+            listening_seconds += seconds;
+            let track_total = tracks
+                .entry(id.to_string())
+                .or_insert_with(|| (track.clone(), 0, 0.0));
+            track_total.1 += 1;
+            track_total.2 += seconds;
+            let artist_total = artists.entry(artist).or_insert((0, 0.0));
+            artist_total.0 += 1;
+            artist_total.1 += seconds;
+        }
+
+        let unique_tracks = tracks.len();
+        let mut top_tracks: Vec<_> = tracks
+            .into_iter()
+            .map(|(id, (track, plays, listened_seconds))| {
+                json!({
+                    "id": id,
+                    "title": track["title"],
+                    "artist": track["artist"],
+                    "plays": plays,
+                    "listenedSeconds": listened_seconds
+                })
+            })
+            .collect();
+        top_tracks.sort_by(|left, right| {
+            right["plays"]
+                .as_u64()
+                .cmp(&left["plays"].as_u64())
+                .then_with(|| left["title"].as_str().cmp(&right["title"].as_str()))
+        });
+        top_tracks.truncate(5);
+
+        let unique_artists = artists.len();
+        let mut top_artists: Vec<_> = artists
+            .into_iter()
+            .map(|(name, (plays, listened_seconds))| {
+                json!({
+                    "name": name,
+                    "plays": plays,
+                    "listenedSeconds": listened_seconds
+                })
+            })
+            .collect();
+        top_artists.sort_by(|left, right| {
+            right["plays"]
+                .as_u64()
+                .cmp(&left["plays"].as_u64())
+                .then_with(|| left["name"].as_str().cmp(&right["name"].as_str()))
+        });
+        top_artists.truncate(5);
+
+        Ok(json!({
+            "playCount": play_count,
+            "uniqueTracks": unique_tracks,
+            "uniqueArtists": unique_artists,
+            "listeningSeconds": listening_seconds,
+            "topTracks": top_tracks,
+            "topArtists": top_artists
+        }))
     }
 
     pub fn save_preferences(&self, preferences: &Value) -> Result<Value, String> {
@@ -272,6 +468,7 @@ fn normalize(mut data: Value) -> Value {
         "installedThemes",
         "installedExtensions",
         "podcastSubscriptions",
+        "listeningEvents",
     ] {
         if !object.get(key).map(Value::is_array).unwrap_or(false) {
             object.insert(key.into(), defaults[key].clone());
@@ -328,6 +525,7 @@ fn default_data() -> Value {
         "totalListeningSeconds": 0,
         "localDirectories": [],
         "history": [],
+        "listeningEvents": [],
         "installedThemes": [],
         "installedExtensions": [],
         "podcastSubscriptions": [],
@@ -386,7 +584,7 @@ fn now_millis() -> u128 {
 
 #[cfg(test)]
 mod tests {
-    use super::Store;
+    use super::{now_millis, Store};
     use serde_json::json;
 
     #[test]
@@ -407,6 +605,54 @@ mod tests {
     }
 
     #[test]
+    fn lastfm_session_survives_reopening_without_exposing_its_key_to_the_renderer() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("library-data.json");
+        let store = Store::open(path.clone()).unwrap();
+        store
+            .save_preferences(&json!({
+                "lastfmUsername": "alice",
+                "lastfmSessionKey": "private-session-key"
+            }))
+            .unwrap();
+
+        let reopened = Store::open(path).unwrap();
+        assert_eq!(
+            reopened.get_lastfm_session().unwrap(),
+            Some(("alice".to_string(), "private-session-key".to_string()))
+        );
+        assert!(reopened.get_state().unwrap()["preferences"]
+            .get("lastfmSessionKey")
+            .is_none());
+    }
+
+    #[test]
+    fn spotify_credentials_are_persisted_but_redacted_from_renderer_state() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("library-data.json");
+        let store = Store::open(path.clone()).unwrap();
+        store
+            .save_preferences(&json!({
+                "spotifyAccessToken": "private-access-token",
+                "spotifyRefreshToken": "private-refresh-token",
+                "spotifySpDc": "private-cookie",
+                "spotifyTokenExpiresAt": 1234,
+                "spotifyUser": {"id": "alice"}
+            }))
+            .unwrap();
+
+        let reopened = Store::open(path).unwrap();
+        let session = reopened.get_spotify_session().unwrap();
+        assert_eq!(session["accessToken"], "private-access-token");
+        assert_eq!(session["refreshToken"], "private-refresh-token");
+        assert_eq!(session["spDc"], "private-cookie");
+        let preferences = reopened.get_state().unwrap()["preferences"].clone();
+        assert!(preferences.get("spotifyAccessToken").is_none());
+        assert!(preferences.get("spotifyRefreshToken").is_none());
+        assert!(preferences.get("spotifySpDc").is_none());
+    }
+
+    #[test]
     fn toggling_a_favorite_removes_an_existing_track() {
         let directory = tempfile::tempdir().unwrap();
         let store = Store::open(directory.path().join("library-data.json")).unwrap();
@@ -416,6 +662,65 @@ mod tests {
         let favorites = store.toggle_favorite(&track).unwrap();
 
         assert_eq!(favorites, json!([]));
+    }
+
+    #[test]
+    fn recording_a_play_returns_updated_statistics() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = Store::open(directory.path().join("library-data.json")).unwrap();
+        let track = json!({"id": "track-1", "title": "First", "duration": 180});
+
+        let result = store.record_play(&track).unwrap();
+
+        assert_eq!(result["playStats"]["track-1"]["playCount"], 1);
+        assert_eq!(result["totalListeningSeconds"].as_f64(), Some(0.0));
+        assert!(result["playEventId"].as_str().is_some());
+        assert_eq!(store.get_state().unwrap()["history"][0]["id"], "track-1");
+    }
+
+    #[test]
+    fn listening_time_is_aggregated_only_inside_the_requested_recap_period() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = Store::open(directory.path().join("library-data.json")).unwrap();
+        let first = store
+            .record_play(&json!({
+                "id": "track-1", "title": "First", "artist": "Artist A"
+            }))
+            .unwrap();
+        let event_id = json!(first["playEventId"]);
+        store.record_listening_time(&event_id, &json!(45)).unwrap();
+        store
+            .record_play(&json!({
+                "id": "track-2", "title": "Second", "artist": "Artist B"
+            }))
+            .unwrap();
+
+        let current_time = now_millis();
+        let current = store
+            .get_recap(&json!(0), &json!(current_time + 10_000))
+            .unwrap();
+        let outside_period = store
+            .get_recap(&json!(current_time + 10_000), &json!(current_time + 20_000))
+            .unwrap();
+
+        assert_eq!(current["playCount"], 2);
+        assert_eq!(current["uniqueTracks"], 2);
+        assert_eq!(current["listeningSeconds"], 45.0);
+        assert_eq!(current["topTracks"][0]["id"], "track-1");
+        assert_eq!(outside_period["playCount"], 0);
+    }
+
+    #[test]
+    fn listening_time_rejects_invalid_chunks() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = Store::open(directory.path().join("library-data.json")).unwrap();
+        let event = store.record_play(&json!({"id": "track-1"})).unwrap();
+
+        let error = store
+            .record_listening_time(&event["playEventId"], &json!(61))
+            .unwrap_err();
+
+        assert_eq!(error, "Listening time must be between 0 and 60 seconds");
     }
 
     #[test]

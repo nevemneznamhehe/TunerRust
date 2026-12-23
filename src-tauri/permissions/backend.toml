@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-backend-invoke"
+description = "Enables the renderer to invoke TuneRust's application backend."
+commands.allow = ["backend_invoke"]

@@ -1,10 +1,16 @@
+#[cfg(test)]
+#[allow(dead_code)]
 mod iced_app;
+mod lastfm;
 mod library;
 mod lyrics;
 mod marketplace;
 mod podcasts;
 mod sponsorblock;
+mod spotify;
 mod storage;
+mod updates;
+mod ytmusic;
 
 use serde_json::Value;
 use tauri::{Manager, WebviewWindow};
@@ -15,8 +21,28 @@ async fn backend_invoke(
     args: Vec<Value>,
     window: WebviewWindow,
     store: tauri::State<'_, storage::Store>,
+    lastfm_state: tauri::State<'_, lastfm::LastFmState>,
+    spotify_state: tauri::State<'_, spotify::SpotifyState>,
 ) -> Result<Value, String> {
     match channel.as_str() {
+        "player:play" => Ok(serde_json::json!({"ok": false, "fallback": true})),
+        "player:pause"
+        | "player:resume"
+        | "player:stop"
+        | "player:seek"
+        | "player:setVolume"
+        | "player:setSpeed"
+        | "player:setNormalization"
+        | "player:setEqualizer" => Ok(Value::Null),
+        "player:getStatus" => Ok(serde_json::json!({
+            "isPlaying": false,
+            "position": 0,
+            "duration": 0
+        })),
+        "player:downloadTrack" => Ok(serde_json::json!({
+            "ok": false,
+            "error": "Track downloads are not available in the Rust renderer yet."
+        })),
         "window:minimize" => {
             window.minimize().map_err(|error| error.to_string())?;
             Ok(Value::Null)
@@ -44,8 +70,49 @@ async fn backend_invoke(
             store.remove_track_from_playlist(argument(&args, 0)?, argument(&args, 1)?)
         }
         "storage:recordPlay" => store.record_play(argument(&args, 0)?),
+        "storage:recordListeningTime" => {
+            store.record_listening_time(argument(&args, 0)?, argument(&args, 1)?)
+        }
         "storage:savePreferences" => store.save_preferences(argument(&args, 0)?),
         "storage:saveDirectories" => store.save_directories(argument(&args, 0)?),
+        "scrobble:login" => {
+            lastfm::login(
+                &lastfm_state,
+                &store,
+                argument(&args, 0)?,
+                argument(&args, 1)?,
+            )
+            .await
+        }
+        "scrobble:logout" => lastfm::logout(&lastfm_state, &store),
+        "scrobble:getStatus" => lastfm_state.status(),
+        "scrobble:nowPlaying" => {
+            lastfm::update_now_playing(&lastfm_state, argument(&args, 0)?).await
+        }
+        "scrobble:scrobble" => lastfm::scrobble(&lastfm_state, argument(&args, 0)?).await,
+        "spotify:getStatus" => spotify_state.status(),
+        "spotify:login" => spotify::login(window.app_handle(), &spotify_state, &store).await,
+        "spotify:connectManual" => {
+            spotify::connect_manual(&spotify_state, &store, argument(&args, 0)?).await
+        }
+        "spotify:disconnect" => spotify::disconnect(&spotify_state, &store),
+        "spotify:getLikedSongs" => {
+            spotify::liked_songs(&spotify_state, &store, args.first(), args.get(1)).await
+        }
+        "spotify:getPlaylists" => spotify::playlists(&spotify_state, &store, args.first()).await,
+        "spotify:getPlaylistTracks" => {
+            spotify::playlist_tracks(&spotify_state, &store, argument(&args, 0)?).await
+        }
+        "spotify:resolveTrack" => {
+            let resource_dir = window
+                .app_handle()
+                .path()
+                .resource_dir()
+                .map_err(|error| format!("Could not locate TuneRust resources: {error}"))?;
+            spotify::resolve_track(argument(&args, 0)?, &resource_dir).await
+        }
+        "app:checkUpdates" => updates::check().await,
+        "stats:getRecap" => store.get_recap(argument(&args, 0)?, argument(&args, 1)?),
         "marketplace:getCatalog" => Ok(marketplace::catalog()),
         "marketplace:getInstalled" => store.get_installed_addons(),
         "marketplace:install" | "marketplace:uninstall" => {
@@ -62,6 +129,33 @@ async fn backend_invoke(
         }
         "lyrics:get" => lyrics::get(&args).await,
         "sponsorblock:getSegments" => sponsorblock::get_segments(argument(&args, 0)?).await,
+        "ytmusic:search" => ytmusic::search(argument(&args, 0)?).await,
+        "ytmusic:searchCollections" => {
+            ytmusic::search_collections(argument(&args, 0)?, argument(&args, 1)?).await
+        }
+        "ytmusic:getStreamUrl" => {
+            let resource_dir = window
+                .app_handle()
+                .path()
+                .resource_dir()
+                .map_err(|error| format!("Could not locate TuneRust resources: {error}"))?;
+            ytmusic::stream_url(argument(&args, 0)?, &resource_dir).await
+        }
+        "ytmusic:getHome" => ytmusic::home().await,
+        "ytmusic:getHomeFeed" => ytmusic::home_feed(argument(&args, 0)?).await,
+        "ytmusic:getCategory" => {
+            let category = argument(&args, 0)?
+                .as_str()
+                .ok_or_else(|| "YouTube Music category must be a string".to_string())?;
+            Ok(Value::Array(ytmusic::category(category).await?))
+        }
+        "ytmusic:getArtist" | "ytmusic:getAlbum" | "ytmusic:getPlaylist" => {
+            ytmusic::collection_tracks(argument(&args, 0)?).await
+        }
+        "ytmusic:getSuggested" => ytmusic::suggested_tracks(argument(&args, 0)?).await,
+        "ytmusic:getAccountStatus" => Ok(ytmusic::account_status().await),
+        "ytmusic:login" => Ok(ytmusic::account_login()),
+        "ytmusic:logout" => Ok(serde_json::json!({"ok": true})),
         "podcasts:search" => podcasts::search(argument(&args, 0)?).await,
         "podcasts:getFeed" => podcasts::get_feed(argument(&args, 0)?).await,
         "podcasts:listSubscriptions" => store.get_podcast_subscriptions(),
@@ -81,7 +175,7 @@ fn argument(args: &[Value], index: usize) -> Result<&Value, String> {
 }
 
 pub fn run() {
-    iced_app::run();
+    run_tauri();
 }
 
 pub fn run_tauri() {
@@ -94,7 +188,12 @@ pub fn run_tauri() {
                 .app_data_dir()
                 .map_err(|error| format!("Could not find app data directory: {error}"))?
                 .join("library-data.json");
-            app.manage(storage::Store::open(data_path)?);
+            let store = storage::Store::open(data_path)?;
+            let lastfm_state = lastfm::LastFmState::new(store.get_lastfm_session()?);
+            let spotify_state = spotify::SpotifyState::new(store.get_spotify_session()?)?;
+            app.manage(store);
+            app.manage(lastfm_state);
+            app.manage(spotify_state);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![backend_invoke])

@@ -125,11 +125,19 @@ export default function NowPlayingOverlay() {
       .catch(() => {});
   }, [currentTrack?.id, currentTrack?.title]);
 
-  // Auto-scroll lyrics smoothly to center
+  // Keep lyric tracking inside its own scroll area so the overlay and title bar stay put.
   useEffect(() => {
-    if (activeLyricRef.current) {
-      activeLyricRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
+    const container = lyricsRef.current;
+    const activeLine = activeLyricRef.current;
+    if (!container || !activeLine) return;
+    const containerRect = container.getBoundingClientRect();
+    const lineRect = activeLine.getBoundingClientRect();
+    const top =
+      container.scrollTop +
+      lineRect.top -
+      containerRect.top -
+      (container.clientHeight - lineRect.height) / 2;
+    container.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
   }, [activeIndex]);
 
   const handleTranslateLyrics = async () => {
@@ -201,6 +209,7 @@ export default function NowPlayingOverlay() {
       initial={{ opacity: 0, y: 40 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 40 }}
+      transition={{ type: 'tween', duration: 0.16, ease: 'easeOut' }}
       className="fixed inset-0 z-50 flex bg-surface overflow-hidden"
     >
       {/* Ambient Canvas Visual Layer */}
@@ -382,6 +391,7 @@ export default function NowPlayingOverlay() {
           <button
             onClick={() => setShowNowPlaying(false)}
             className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-surface-container-high text-on-surface-variant transition-colors"
+            aria-label="Close lyrics and now playing"
           >
             <X size={20} />
           </button>

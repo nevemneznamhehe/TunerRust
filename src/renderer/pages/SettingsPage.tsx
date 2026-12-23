@@ -91,9 +91,10 @@ export default function SettingsPage() {
 
   const [togetherJoinInput, setTogetherJoinInput] = useState('');
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
-  const [apiKey, setApiKey] = useState('');
-  const [apiSecret, setApiSecret] = useState('');
-  const [sessionKey, setSessionKey] = useState('');
+  const [lastFmUsername, setLastFmUsername] = useState('');
+  const [lastFmPassword, setLastFmPassword] = useState('');
+  const [lastFmConfigured, setLastFmConfigured] = useState(false);
+  const [lastFmConnected, setLastFmConnected] = useState(false);
   const [scrobbleStatus, setScrobbleStatus] = useState<string | null>(null);
   const [lbToken, setLbToken] = useState('');
   const [lbStatus, setLbStatus] = useState<string | null>(null);
@@ -111,6 +112,17 @@ export default function SettingsPage() {
   }>({ checking: false });
 
   useEffect(() => {
+    window.electronAPI?.scrobble
+      ?.getStatus()
+      .then((status) => {
+        if (!status) return;
+        setLastFmConfigured(status.configured);
+        setLastFmConnected(status.connected);
+        if (status.username) setLastFmUsername(status.username);
+      })
+      .catch((error: unknown) => {
+        setScrobbleStatus(`Could not load Last.fm status: ${String(error)}`);
+      });
     window.electronAPI?.ytmusic
       ?.getAccountStatus()
       .then((res) => {
@@ -153,29 +165,51 @@ export default function SettingsPage() {
 
   const handleCheckUpdates = async () => {
     setUpdateStatus({ checking: true });
-    const res = await window.electronAPI?.checkUpdates();
-    if (!res?.ok) {
-      setUpdateStatus({ checking: false, text: `Update check failed: ${res?.error || 'network error'}` });
-      return;
-    }
-    if (res.hasUpdate) {
-      setUpdateStatus({
-        checking: false,
-        text: `Update available: v${res.latestVersion} (current v${res.currentVersion})`,
-        url: res.url,
-      });
-    } else {
-      setUpdateStatus({ checking: false, text: `You are up to date (v${res.currentVersion})` });
+    try {
+      const res = await window.electronAPI?.checkUpdates();
+      if (!res?.ok) {
+        setUpdateStatus({ checking: false, text: `Update check failed: ${res?.error || 'No response from TuneRust updater.'}` });
+        return;
+      }
+      if (res.hasUpdate) {
+        setUpdateStatus({
+          checking: false,
+          text: `Update available: v${res.latestVersion} (current v${res.currentVersion})`,
+          url: res.url,
+        });
+      } else {
+        setUpdateStatus({ checking: false, text: `You are up to date (v${res.currentVersion})` });
+      }
+    } catch (error) {
+      setUpdateStatus({ checking: false, text: `Update check failed: ${String(error)}` });
     }
   };
 
-  const handleSaveScrobble = async (e: React.FormEvent) => {
+  const handleLastFmLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await window.electronAPI?.scrobble.configure(apiKey, apiSecret, sessionKey);
-      setScrobbleStatus(res?.ok ? 'Last.fm credentials saved.' : 'Failed to configure Last.fm.');
-    } catch {
-      setScrobbleStatus('Error configuring Last.fm credentials.');
+      const res = await window.electronAPI?.scrobble.login(lastFmUsername, lastFmPassword);
+      if (res?.ok) {
+        setLastFmConnected(true);
+        setLastFmUsername(res.username);
+        setScrobbleStatus(`Signed in to Last.fm as ${res.username}.`);
+      } else {
+        setScrobbleStatus('Could not sign in to Last.fm.');
+      }
+    } catch (error) {
+      setScrobbleStatus(String(error));
+    } finally {
+      setLastFmPassword('');
+    }
+  };
+
+  const handleLastFmLogout = async () => {
+    try {
+      await window.electronAPI?.scrobble.logout();
+      setLastFmConnected(false);
+      setScrobbleStatus('Signed out of Last.fm.');
+    } catch (error) {
+      setScrobbleStatus(`Could not sign out of Last.fm: ${String(error)}`);
     }
   };
 
@@ -469,7 +503,7 @@ export default function SettingsPage() {
               <ListMusic className="text-[#1DB954]" size={20} />
               <div>
                 <h2 className="text-base font-semibold text-on-surface">Spotify Connect</h2>
-                <p className="text-xs text-on-surface-variant">Import Liked Songs & Playlists into ArchiveTune</p>
+                <p className="text-xs text-on-surface-variant">Import Liked Songs & Playlists into TuneRust</p>
               </div>
             </div>
             <button
@@ -482,38 +516,57 @@ export default function SettingsPage() {
 
           <section className="bg-surface-container rounded-2xl p-5 space-y-3 border border-outline-variant/30">
             <h2 className="text-base font-semibold text-on-surface">Last.fm &amp; ListenBrainz Scrobbling</h2>
-            <form onSubmit={handleSaveScrobble} className="space-y-3">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <input
-                  type="text"
-                  value={apiKey}
-                  onChange={(e) => setApiKey(e.target.value)}
-                  placeholder="Last.fm API Key"
-                  className="w-full px-3 py-2 text-sm rounded-xl bg-surface-container-high text-on-surface border border-outline-variant/20 focus:outline-none focus:ring-1 focus:ring-primary"
-                />
-                <input
-                  type="password"
-                  value={apiSecret}
-                  onChange={(e) => setApiSecret(e.target.value)}
-                  placeholder="Last.fm Secret"
-                  className="w-full px-3 py-2 text-sm rounded-xl bg-surface-container-high text-on-surface border border-outline-variant/20 focus:outline-none focus:ring-1 focus:ring-primary"
-                />
-                <input
-                  type="password"
-                  value={sessionKey}
-                  onChange={(e) => setSessionKey(e.target.value)}
-                  placeholder="Session Key"
-                  className="w-full px-3 py-2 text-sm rounded-xl bg-surface-container-high text-on-surface border border-outline-variant/20 focus:outline-none focus:ring-1 focus:ring-primary"
-                />
+            <p className="text-xs text-on-surface-variant">
+              Sign in with your Last.fm username and password. TuneRust handles its app credentials in the build; you do not need to enter an API key.
+            </p>
+            {!lastFmConfigured && (
+              <p className="text-xs text-amber-400">
+                Last.fm sign-in is not configured in this build. The app publisher must provide Last.fm API credentials.
+              </p>
+            )}
+            {lastFmConnected ? (
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm text-on-surface">Connected as {lastFmUsername}</p>
+                <button
+                  type="button"
+                  onClick={handleLastFmLogout}
+                  className="px-4 py-2 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface text-xs font-medium"
+                >
+                  Sign out
+                </button>
               </div>
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-medium"
-              >
-                Save Last.fm
-              </button>
+            ) : (
+              <form onSubmit={handleLastFmLogin} className="space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    autoComplete="username"
+                    value={lastFmUsername}
+                    onChange={(e) => setLastFmUsername(e.target.value)}
+                    placeholder="Last.fm username"
+                    className="w-full px-3 py-2 text-sm rounded-xl bg-surface-container-high text-on-surface border border-outline-variant/20 focus:outline-none focus:ring-1 focus:ring-primary"
+                    required
+                  />
+                  <input
+                    type="password"
+                    autoComplete="current-password"
+                    value={lastFmPassword}
+                    onChange={(e) => setLastFmPassword(e.target.value)}
+                    placeholder="Last.fm password"
+                    className="w-full px-3 py-2 text-sm rounded-xl bg-surface-container-high text-on-surface border border-outline-variant/20 focus:outline-none focus:ring-1 focus:ring-primary"
+                    required
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={!lastFmConfigured}
+                  className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-medium disabled:opacity-50"
+                >
+                  Sign in to Last.fm
+                </button>
+              </form>
+            )}
               {scrobbleStatus && <p className="text-xs text-primary">{scrobbleStatus}</p>}
-            </form>
 
             <form onSubmit={handleSaveListenBrainz} className="flex flex-col sm:flex-row gap-3 pt-2 border-t border-outline-variant/20">
               <input
@@ -705,7 +758,7 @@ export default function SettingsPage() {
                 <Info className="text-primary" size={20} />
                 <div>
                   <h2 className="text-base font-semibold text-on-surface">TuneRust</h2>
-                  <p className="text-xs text-on-surface-variant">Version 1.2.0 • mpv IPC + HTML5 Audio</p>
+                  <p className="text-xs text-on-surface-variant">Version 1.2.1 • Tauri + Rust services</p>
                 </div>
               </div>
               <button

@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, Play, RefreshCw } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { motion, useReducedMotion } from 'framer-motion';
+import { Activity, ChevronLeft, Play, RefreshCw, Search, Zap } from 'lucide-react';
 import Artwork from '../components/Artwork';
 import TrackRow from '../components/TrackRow';
-import { Track, usePlayerStore } from '../store';
+import { Track, useLibraryStore, usePlayerStore } from '../store';
 import { usePlayer } from '../lib/usePlayer';
 
 interface HomeChip {
@@ -47,9 +49,12 @@ export default function HomePage() {
   const [fallbackCategory, setFallbackCategory] = useState<string>('trending');
   const [selectedShelfItem, setSelectedShelfItem] = useState<HomeShelfItem | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const navigate = useNavigate();
+  const reduceMotion = useReducedMotion();
 
   const { playTrack } = usePlayer();
   const { setQueue, history } = usePlayerStore();
+  const { playStats, totalListeningSeconds } = useLibraryStore();
 
   const greeting = useMemo(() => {
     const hour = new Date().getHours();
@@ -58,7 +63,12 @@ export default function HomePage() {
     return 'Good evening';
   }, []);
 
-  const { data: homeFeed, isLoading: homeLoading, isFetching: homeFetching } = useQuery<HomeFeedData>({
+  const {
+    data: homeFeed,
+    error: homeError,
+    isLoading: homeLoading,
+    isFetching: homeFetching,
+  } = useQuery<HomeFeedData>({
     queryKey: ['homeFeed', selectedMoodParams],
     queryFn: async () => {
       const res = await window.electronAPI?.ytmusic?.getHomeFeed(selectedMoodParams, false);
@@ -71,7 +81,12 @@ export default function HomePage() {
     staleTime: 3 * 60 * 1000,
   });
 
-  const { data: categoryTracks = [], isLoading: catLoading, isFetching: catFetching } = useQuery<Track[]>({
+  const {
+    data: categoryTracks = [],
+    error: categoryError,
+    isLoading: catLoading,
+    isFetching: catFetching,
+  } = useQuery<Track[]>({
     queryKey: ['liveCategory', fallbackCategory],
     queryFn: async () => {
       const res = await window.electronAPI?.ytmusic.getCategory(fallbackCategory, false);
@@ -158,6 +173,8 @@ export default function HomePage() {
 
   const busy = isRefreshing || homeFetching || catFetching;
   const loading = homeLoading && catLoading;
+  const feedError = homeError || categoryError;
+  const totalPlays = Object.values(playStats).reduce((total, stat) => total + stat.playCount, 0);
 
   if (selectedShelfItem) {
     return (
@@ -216,16 +233,67 @@ export default function HomePage() {
 
   return (
     <div className="p-6 space-y-7 pb-24">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-on-surface tracking-tight">{greeting}</h1>
-        <button
-          onClick={handleRefresh}
-          disabled={busy}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-surface-container hover:bg-surface-container-high text-xs font-medium text-on-surface transition-colors disabled:opacity-50 border border-outline-variant/40"
-        >
-          <RefreshCw size={14} className={busy ? 'animate-spin text-primary' : ''} />
-          <span>{busy ? 'Refreshing...' : 'Refresh'}</span>
-        </button>
+      <motion.section
+        className="home-hero relative overflow-hidden min-h-[220px] rounded-2xl border border-primary/20 p-7 md:p-9"
+        initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: reduceMotion ? 0 : 0.35, ease: 'easeOut' }}
+      >
+        <div className="home-hero-grid absolute inset-0 opacity-60" aria-hidden="true" />
+        <div className="home-hero-glow absolute -right-24 -top-32 w-[28rem] h-[28rem] rounded-full" aria-hidden="true" />
+        <div className="relative z-10 max-w-2xl">
+          <div className="signal-label inline-flex items-center gap-2 text-[10px] uppercase text-primary">
+            <span className="signal-dot" />
+            TuneRust <span className="text-on-surface-variant/50">/</span> Audio system online
+          </div>
+          <h1 className="mt-5 text-3xl md:text-4xl font-semibold tracking-tight text-on-surface">
+            {greeting}<span className="text-primary">.</span>
+          </h1>
+          <p className="mt-2 max-w-lg text-sm leading-6 text-on-surface-variant">
+            Your listening space, tuned to you. Find a signal, build a queue, and let the next track take over.
+          </p>
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <button
+              onClick={() => navigate('/search')}
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-xs font-semibold text-on-primary transition-transform hover:-translate-y-0.5"
+            >
+              <Search size={14} /> Discover music
+            </button>
+            <button
+              onClick={handleRefresh}
+              disabled={busy}
+              className="inline-flex items-center gap-2 rounded-lg border border-outline-variant/70 bg-surface/40 px-4 py-2.5 text-xs font-medium text-on-surface transition-colors hover:border-primary/40 hover:bg-surface-container-high disabled:opacity-50"
+            >
+              <RefreshCw size={13} className={busy ? 'animate-spin text-primary' : ''} />
+              {busy ? 'Refreshing signal' : 'Refresh feed'}
+            </button>
+          </div>
+        </div>
+        <div className="absolute right-8 bottom-8 hidden md:flex items-end gap-1 opacity-70" aria-hidden="true">
+          {[18, 34, 24, 54, 38, 70, 32, 48, 23, 62, 39, 78, 28, 47, 21].map((height, index) => (
+            <span
+              key={index}
+              className="signal-bar w-1.5 rounded-full bg-primary/70"
+              style={{ height: `${height}px`, animationDelay: `${index * 55}ms` }}
+            />
+          ))}
+        </div>
+        <div className="absolute top-7 right-7 hidden lg:flex items-center gap-1.5 signal-label text-[9px] uppercase text-on-surface-variant/70">
+          <Activity size={12} className="text-primary" /> Listening console <Zap size={11} className="text-secondary" />
+        </div>
+      </motion.section>
+
+      <div className="grid grid-cols-3 gap-3">
+        {[
+          { label: 'Tracks played', value: totalPlays.toLocaleString() },
+          { label: 'Listening time', value: `${Math.floor(totalListeningSeconds / 3600)}h` },
+          { label: 'Recent rotation', value: history.length.toString().padStart(2, '0') },
+        ].map((stat) => (
+          <div key={stat.label} className="stat-panel rounded-xl border border-outline-variant/50 px-4 py-3">
+            <p className="signal-label text-[9px] uppercase text-on-surface-variant">{stat.label}</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-on-surface">{stat.value}</p>
+          </div>
+        ))}
       </div>
 
       {/* Real YouTube Music mood chips when available */}
@@ -379,7 +447,11 @@ export default function HomePage() {
           </div>
         ) : (
           <div className="py-12 text-center space-y-2">
-            <p className="text-sm text-on-surface-variant">Could not load feed right now.</p>
+            <p className="text-sm text-on-surface-variant">
+              {feedError
+                ? `Could not load feed: ${feedError instanceof Error ? feedError.message : 'The request failed.'}`
+                : 'Could not load feed right now.'}
+            </p>
             <button
               onClick={handleRefresh}
               className="px-4 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-medium"

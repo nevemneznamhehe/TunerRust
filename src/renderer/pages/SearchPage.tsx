@@ -25,7 +25,12 @@ export default function SearchPage() {
   const { setQueue } = usePlayerStore();
   const { playTrack } = usePlayer();
 
-  const { data: songResults = [], isLoading: songsLoading, isFetching: songsFetching } = useQuery<Track[]>({
+  const {
+    data: songResults = [],
+    error: songsError,
+    isLoading: songsLoading,
+    isFetching: songsFetching,
+  } = useQuery<Track[]>({
     queryKey: ['search', submitted],
     queryFn: async () => {
       if (!submitted) return [];
@@ -37,6 +42,7 @@ export default function SearchPage() {
 
   const {
     data: collectionResults = [],
+    error: collectionsError,
     isLoading: collectionsLoading,
     isFetching: collectionsFetching,
   } = useQuery<CollectionItem[]>({
@@ -132,6 +138,7 @@ export default function SearchPage() {
   }
 
   const isBusy = tab === 'songs' ? songsLoading || songsFetching : collectionsLoading || collectionsFetching;
+  const searchError = tab === 'songs' ? songsError : collectionsError;
 
   return (
     <div className="p-6 space-y-5 pb-24">
@@ -222,6 +229,16 @@ export default function SearchPage() {
               </div>
             </div>
           ))}
+        </div>
+      ) : submitted && searchError ? (
+        <div role="alert" className="flex flex-col items-center justify-center py-16 text-error gap-2">
+          <Search size={36} className="mb-1" />
+          <p className="text-base">Search failed</p>
+          <p className="text-xs text-center">
+            {searchError instanceof Error
+              ? searchError.message
+              : 'The YouTube Music request failed.'}
+          </p>
         </div>
       ) : submitted ? (
         <div className="flex flex-col items-center justify-center py-16 text-on-surface-variant gap-2">

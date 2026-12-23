@@ -2,31 +2,53 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ===== Material You Dynamic Color Tokens (Dark by default) ===== */
+/* ===== TuneRust signal palette ===== */
 :root {
-  --md-primary: #cbb9f5;
-  --md-on-primary: #341e72;
-  --md-primary-container: #4c358a;
-  --md-on-primary-container: #e8ddff;
-  --md-secondary: #ccc2dc;
-  --md-on-secondary: #332d41;
-  --md-secondary-container: #4a4458;
-  --md-on-secondary-container: #e8def8;
-  --md-tertiary: #f0b8c6;
-  --md-on-tertiary: #4a2530;
-  --md-tertiary-container: #633b47;
-  --md-on-tertiary-container: #ffd9e3;
-  --md-surface: #141218;
-  --md-surface-variant: #49454f;
-  --md-on-surface: #e6e1e5;
-  --md-on-surface-variant: #cac4d0;
-  --md-surface-container: #1e1b22;
-  --md-surface-container-high: #2b2831;
-  --md-surface-container-highest: #36343b;
-  --md-outline: #938f99;
-  --md-outline-variant: #49454f;
-  --md-error: #ffb4ab;
-  --md-on-error: #690005;
+  --md-primary: #75f3d0;
+  --md-primary-rgb: 117, 243, 208;
+  --md-on-primary: #06231d;
+  --md-on-primary-rgb: 6, 35, 29;
+  --md-primary-container: #104237;
+  --md-primary-container-rgb: 16, 66, 55;
+  --md-on-primary-container: #b6ffe9;
+  --md-on-primary-container-rgb: 182, 255, 233;
+  --md-secondary: #c4f46f;
+  --md-secondary-rgb: 196, 244, 111;
+  --md-on-secondary: #1b2b08;
+  --md-on-secondary-rgb: 27, 43, 8;
+  --md-secondary-container: #293d14;
+  --md-secondary-container-rgb: 41, 61, 20;
+  --md-on-secondary-container: #defeaa;
+  --md-tertiary: #c5a5ff;
+  --md-tertiary-rgb: 197, 165, 255;
+  --md-on-tertiary: #27124a;
+  --md-on-tertiary-rgb: 39, 18, 74;
+  --md-tertiary-container: #392164;
+  --md-tertiary-container-rgb: 57, 33, 100;
+  --md-on-tertiary-container: #e8dcff;
+  --md-surface: #080c12;
+  --md-surface-rgb: 8, 12, 18;
+  --md-surface-variant: #1c2734;
+  --md-surface-variant-rgb: 28, 39, 52;
+  --md-on-surface: #e6f0f2;
+  --md-on-surface-rgb: 230, 240, 242;
+  --md-on-surface-variant: #9aadb6;
+  --md-on-surface-variant-rgb: 154, 173, 182;
+  --md-surface-container: #0c121b;
+  --md-surface-container-rgb: 12, 18, 27;
+  --md-surface-container-high: #121b27;
+  --md-surface-container-high-rgb: 18, 27, 39;
+  --md-surface-container-highest: #1a2734;
+  --md-surface-container-highest-rgb: 26, 39, 52;
+  --md-outline: #637985;
+  --md-outline-rgb: 99, 121, 133;
+  --md-outline-variant: #293945;
+  --md-outline-variant-rgb: 41, 57, 69;
+  --md-error: #ff8296;
+  --md-error-rgb: 255, 130, 150;
+  --md-on-error: #3d0715;
+  --md-on-error-rgb: 61, 7, 21;
+  --tunerust-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
 }
 
 /* ===== Global Resets ===== */
@@ -41,10 +63,43 @@ html, body, #root {
   height: 100%;
   overflow: hidden;
   font-family: 'Google Sans', 'Noto Sans', system-ui, sans-serif;
-  background-color: var(--md-surface);
+  background:
+    radial-gradient(ellipse at 18% 0%, rgb(33 116 102 / 9%), transparent 42%),
+    radial-gradient(ellipse at 100% 100%, rgb(89 63 146 / 8%), transparent 35%),
+    var(--md-surface);
   color: var(--md-on-surface);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+body::before {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  content: '';
+  opacity: 0.22;
+  background-image:
+    linear-gradient(rgb(117 243 208 / 3%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(117 243 208 / 3%) 1px, transparent 1px);
+  background-size: 34px 34px;
+  mask-image: linear-gradient(to bottom, black, transparent 85%);
+}
+
+#root {
+  position: relative;
+  z-index: 1;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 3px;
 }
 
 /* ===== Scrollbar (thin, matching M3) ===== */
@@ -68,6 +123,81 @@ html, body, #root {
   -webkit-app-region: no-drag;
 }
 
+.tunerust-shell {
+  background:
+    radial-gradient(ellipse at 15% 0%, rgb(33 116 102 / 9%), transparent 38%),
+    radial-gradient(ellipse at 100% 100%, rgb(89 63 146 / 8%), transparent 34%),
+    var(--md-surface);
+}
+
+.tunerust-sidebar {
+  background: linear-gradient(180deg, rgb(12 18 27 / 97%), rgb(8 12 18 / 98%));
+}
+
+.brand-mark {
+  box-shadow: inset 0 0 18px rgb(117 243 208 / 9%), 0 0 24px rgb(117 243 208 / 7%);
+}
+
+.nav-item[aria-current='page']::before {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: -9px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--md-primary);
+  box-shadow: 0 0 12px var(--md-primary);
+  content: '';
+}
+
+.signal-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--md-secondary);
+  box-shadow: 0 0 10px rgb(196 244 111 / 70%);
+}
+
+.signal-bar {
+  transform-origin: bottom;
+  animation: signal-pulse 1.2s ease-in-out infinite alternate;
+}
+
+.home-hero {
+  background:
+    radial-gradient(ellipse at 85% 50%, rgb(117 243 208 / 14%), transparent 42%),
+    linear-gradient(120deg, #0d1821 0%, #0c151d 48%, #101527 100%);
+  box-shadow: inset 0 1px rgb(255 255 255 / 5%), 0 24px 70px -50px rgb(117 243 208 / 36%);
+}
+
+.home-hero-grid {
+  background-image:
+    linear-gradient(rgb(117 243 208 / 8%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(117 243 208 / 8%) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: linear-gradient(90deg, transparent, black 68%);
+}
+
+.home-hero-glow {
+  filter: blur(1px);
+  background: radial-gradient(circle, rgb(117 243 208 / 18%), transparent 68%);
+}
+
+.signal-label {
+  font-family: var(--tunerust-mono);
+  letter-spacing: 0.16em;
+}
+
+.stat-panel {
+  background: linear-gradient(145deg, rgb(18 27 39 / 90%), rgb(12 18 27 / 90%));
+  box-shadow: inset 0 1px rgb(255 255 255 / 3%);
+}
+
+@keyframes signal-pulse {
+  from { transform: scaleY(0.55); opacity: 0.55; }
+  to { transform: scaleY(1); opacity: 1; }
+}
+
 /* ===== Ripple effect ===== */
 @keyframes ripple {
   0% { transform: scale(0); opacity: 0.4; }
@@ -83,11 +213,6 @@ html, body, #root {
   background: var(--md-primary);
   pointer-events: none;
   animation: ripple 0.6s linear;
-}
-
-/* ===== Lyrics scrolling ===== */
-.lyrics-container {
-  scroll-behavior: smooth;
 }
 
 /* ===== Skeleton loading ===== */
@@ -117,6 +242,17 @@ html, body, #root {
 .crossfade-exit-active {
   opacity: 0;
   transition: opacity 300ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 html[data-tunerust-compact='true'] .tunerust-sidebar {

@@ -1,3 +1,6 @@
 fn main() {
+    println!("cargo:rerun-if-env-changed=LASTFM_API_KEY");
+    println!("cargo:rerun-if-env-changed=LASTFM_SECRET");
+    println!("cargo:rerun-if-env-changed=SPOTIFY_CLIENT_ID");
     tauri_build::build()
 }

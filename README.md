@@ -1,24 +1,24 @@
-# 🌸 TuneRust
+# TuneRust
 
-> **A Rust-native desktop music player with a familiar local-library and streaming interface.**
+> **A standalone desktop music player with a React/Vite interface and a Rust/Tauri backend.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-purple.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-blue.svg)]()
-[![Rust](https://img.shields.io/badge/Rust-Iced-DEA584.svg)](https://iced.rs/)
+[![Rust](https://img.shields.io/badge/Rust-Tauri-DEA584.svg)](https://tauri.app/)
 
 ---
 
 ## 🌟 Overview
 
-TuneRust is the Rust-native continuation of ArchiveTune Desktop. Its active desktop interface is built with **Iced**, with native Rust views and local audio playback.
+TuneRust is a standalone application inspired by ArchiveTune Desktop. Its active interface is built with **React/Vite** and runs in a **Tauri 2** desktop shell, with application services and persistent storage implemented in Rust.
 
-The original Electron implementation remains in `src/main` and `src/renderer` as a feature reference while the remaining services are ported. Those files are not loaded by the Iced application. Legacy Tauri and JavaScript build scaffolding is still present during this migration, so this is not yet a fully cleaned Rust-only repository.
+The old Electron main-process implementation remains in `src/main` as a migration reference; it is not loaded by TuneRust. The former Iced prototype is kept test-only. This is a Rust-backed desktop app with a web frontend, not a Rust-only UI.
 
-### Rust migration status
+### Current implementation status
 
-The Iced application currently provides local music scanning with embedded tag and duration extraction, local playback, search, favorites and playlists, synced LRCLib lyrics with line seeking, podcast search and RSS feeds, settings, and a built-in TuneRust Marketplace with native themes and UI extensions. The initial catalog is bundled and only supports reviewed TuneRust package IDs; it does not execute third-party JavaScript. YouTube Music lyrics fallback, streaming and account integrations, AI translation, scrobbling, Discord presence, Together Mode, backups, and M3U import/export remain to be ported.
+The active React app provides the desktop shell, local library scanning and metadata, local playback through the WebView audio engine, favorites and playlists, a TuneRust-native Marketplace, LRCLIB lyrics, SponsorBlock lookup, podcasts/RSS, settings, and local monthly/yearly listening recaps. The Rust bridge includes public YouTube Music search, home/category feeds, collection lookup, radio suggestions, and stream resolution with a SHA-256-verified yt-dlp fallback. The fallback helper is downloaded for the current platform during `npm run dev` or `npm run build`, then bundled with the app. Recaps record listening events from this version onward; older aggregate play totals cannot be reconstructed into past periods.
 
-The Rust GUI and backend are still under active migration; feature parity with ArchiveTune Desktop is incomplete.
+YouTube Music account sign-in is not implemented; playback falls back to yt-dlp when anonymous InnerTube stream resolution is blocked. Last.fm login and scrobbling use the mobile-session flow: users sign in with their Last.fm username and password, while the app supplies its own API key and secret at build time. Release maintainers must configure `LASTFM_API_KEY` and `LASTFM_SECRET` as build environment variables (or GitHub Actions secrets); users do not enter API credentials. Spotify login, saved tracks, playlists, and YouTube Music track matching are connected to the Rust bridge. Spotify Web Login needs a TuneRust Spotify Developer app Client ID; Spotify account statistics, AI translation, Discord presence, Together Mode, backups, and M3U import/export are not connected to the Rust bridge. Feature parity with ArchiveTune Desktop is incomplete.
 
 This repository addresses upstream ArchiveTune requests:
 * **[#584: Linux version (flatpak/appimage)](https://github.com/rukamori/ArchiveTune/issues/584)**
@@ -27,32 +27,37 @@ This repository addresses upstream ArchiveTune requests:
 
 ---
 
-## 📦 Download (Windows & Linux)
+## Download (Windows & Linux)
 
-The repository still has legacy Tauri packaging configuration for Windows NSIS and Linux AppImage builds. Release packaging has not yet been migrated to the native Iced app.
+Releases use Tauri packaging for Windows NSIS and Linux AppImage.
 
----
+## Features
 
-## ✨ Features
-
-The table below describes the inherited product scope; feature parity is still in progress (see the migration status above).
-
-| Feature | Description |
+| Area | Status |
 |---|---|
-| **🎨 Material You Dynamic Theming** | Full M3 dark, light, and AMOLED pure black themes with customizable seed accent color palettes. |
-| **🧩 TuneRust Marketplace** | Built-in catalog of TuneRust-native themes and safe UI extensions; Spicetify packages are not directly compatible. |
-| **🎵 YouTube Music Streaming** | Instant charts, search, and streaming via native InnerTube (`net.fetch`, VPN/proxy-aware) + `yt-dlp` fallback. |
-| **💚 Spotify Connect Integration** | Import & play Spotify Liked Songs and all Playlists (with full pagination) resolved to high-fidelity audio streams. |
-| **📁 Local Music Library** | Fast local directory scanning for MP3, FLAC, WAV, OGG, M4A, OPUS with ID3/tag parsing. |
-| **🎤 Synced Waterfall Lyrics** | Synchronized line-by-line LRCLib + YouTube Music lyrics, click-to-seek, sync offset (-5s to +5s), Hide/Auto/Show controls, and **AI Lyrics Translation** (OpenAI / OpenRouter / Gemini). |
-| **🎧 Podcasts & RSS** | Search Apple Podcasts directory or open custom RSS feeds, manage subscriptions, and stream episodes. |
-| **👥 Together Mode (LAN Sync)** | Zero-dependency RFC 6455 WebSocket host & guest sync (`ws://<LAN-IP>:47820`) for shared playback over LAN/VPN. |
-| **🎛️ Equalizer & Crossfade** | 5-band Graphic Equalizer (`60Hz–14kHz` + presets), `dynaudnorm` normalization, playback speed, and dual-audio crossfade. |
-| **⏭️ SponsorBlock & Radio** | Automatic SponsorBlock segment skipping, Up Next Radio recommendations, and Albums/Artists/Playlists discovery tabs. |
-| **❤️ Persistent Library & Backups** | Favorites, Custom Playlists with `.m3u` / `.m3u8` import/export, listening stats, and portable `.json` backup/restore. |
-| **🎮 Desktop Integration** | Discord Rich Presence, hardware media keys (Windows SMTC / Linux MPRIS), System Tray controls, and Ambient Now Playing Canvas. |
-| **📻 Scrobbling & Accounts** | Last.fm & ListenBrainz scrobbling plus Google/YouTube Music session sign-in (`SAPISIDHASH`). |
-| **⏰ Sleep Timer & Offline Save** | Sleep timer (15m–60m / end-of-track), one-click track downloads, and dual `mpv` IPC + HTML5 Audio backend. |
+| React/Vite desktop interface with cyber/technical styling | Active |
+| Local music library, metadata, playback, favorites, and playlists | Available |
+| Local listening history and monthly/yearly recaps | Available; history begins with this implementation |
+| Lyrics, SponsorBlock lookup, podcasts/RSS, and TuneRust Marketplace | Rust bridge available |
+| YouTube Music search, feeds, collections, and radio suggestions | Rust bridge implemented; needs live-service verification |
+| YouTube Music streaming | Direct resolution plus bundled yt-dlp fallback |
+| YouTube Music account sign-in | Rust port pending |
+| Spotify login, Liked Songs, playlists, and track matching | Rust bridge implemented; Web Login needs app Client ID |
+| Last.fm login and scrobbling | Rust bridge implemented; requires build-time app credentials |
+| Last.fm account statistics | Rust port pending |
+| AI translation, Discord presence, Together Mode, M3U, and backups | Rust port pending |
+
+### Spotify sign-in and release checks
+
+Configure `SPOTIFY_CLIENT_ID` at build time to enable Secure Web Login. Register this exact redirect URI in the Spotify Developer app:
+
+```text
+http://127.0.0.1:43857/callback
+```
+
+For GitHub Actions builds, add `SPOTIFY_CLIENT_ID` as a repository **variable**. For a local build, set it in the build environment before running `npm run build`. Without it, the Spotify page explains that Web Login is unavailable; connecting with a Spotify access token or `sp_dc` cookie remains available as a manual fallback. TuneRust reads Spotify Liked Songs and playlists and resolves selected tracks through YouTube Music; it does not stream audio from Spotify.
+
+TuneRust checks the latest release in `nevemneznamhehe/TunerRust` at startup and from **Settings → Check Updates**, then links to that GitHub release. This is a release notification, not an automatic download or installer: users must download and install the release themselves.
 
 ---
 
@@ -60,19 +65,23 @@ The table below describes the inherited product scope; feature parity is still i
 
 ### 1. Prerequisites
 
-Install Rust via rustup and the platform build prerequisites for Iced and audio playback. On Windows, install Visual Studio Build Tools with **Desktop development with C++**, the MSVC tools, and a Windows SDK; keep `cargo` and `rustc` on `PATH`. The native Iced app can be started directly with Cargo; the current crate still carries legacy Tauri scaffolding while packaging is being replaced.
+Install Node.js LTS, Rust via rustup, and the platform prerequisites for Tauri. On Windows, install Visual Studio Build Tools with **Desktop development with C++**, the MSVC tools, and a Windows SDK. On Linux, install the WebKitGTK and ALSA development packages.
 
-### 2. Run Locally
+The first `npm run dev` or `npm run build` downloads the pinned yt-dlp release for the current platform and verifies it against the release's SHA-256 manifest before packaging.
 
-```powershell
-cargo run --manifest-path src-tauri\Cargo.toml
+### Run Locally
+
+```sh
+npm ci
+npm run dev
 ```
 
-### 3. Build & Package
+### Test and Build
 
-```powershell
+```sh
 cargo test --manifest-path src-tauri\Cargo.toml
-cargo build --release --manifest-path src-tauri\Cargo.toml
+npm run typecheck
+npm run build
 ```
 
 ---
@@ -80,32 +89,16 @@ cargo build --release --manifest-path src-tauri\Cargo.toml
 ## 🛠️ Architecture
 
 ```
-archivetune-desktop/
-├── src-tauri/                 # Rust/Iced application and native services
+TunerRust/
+├── src-tauri/                 # Rust/Tauri app shell, bridge, storage, and services
 ├── src/
-│   ├── main/                  # Legacy Electron feature reference (not loaded)
-│   │   ├── index.ts           # Window lifecycle, tray, updates, IPC registration
-│   │   ├── binaries.ts        # Cross-platform binary & system/VPN proxy resolver
-│   │   ├── player.ts          # mpv IPC engine (UNIX sockets / Windows Named Pipes)
-│   │   ├── ytmusic.ts         # InnerTube API (net.fetch, SAPISIDHASH) + yt-dlp fallback
-│   │   ├── spotify.ts         # Spotify Web OAuth, full pagination & stream resolver
-│   │   ├── library.ts         # Local music directory recursive scanner
-│   │   ├── storage.ts         # Persistent favorites, playlists, M3U, stats & JSON backups
-│   │   ├── lyrics.ts          # LRCLib + YouTube Music synced lyrics fetcher
-│   │   ├── ai.ts              # AI lyrics translation (OpenAI / OpenRouter / Gemini)
-│   │   ├── sponsorblock.ts    # SponsorBlock segment skipper
-│   │   ├── scrobble.ts        # Last.fm & ListenBrainz scrobbling
-│   │   ├── discord.ts         # Zero-dependency Discord Rich Presence IPC
-│   │   ├── together.ts        # LAN Together Mode WebSocket host (RFC 6455)
-│   │   ├── podcasts.ts        # Apple Podcasts search & RSS feed parser
-│   │   └── preload.ts         # Secure contextBridge API for renderer
-│   │
-│   └── renderer/              # Legacy React interface reference (not loaded)
-│       ├── components/        # TitleBar, Sidebar, MiniPlayer, NowPlayingOverlay, TrackRow
-│       ├── pages/             # Home, Search, Spotify, Library, Podcasts, Settings
+│   ├── main/                  # Legacy Electron service reference (not loaded)
+│   └── renderer/              # Active React/Vite interface
+│       ├── components/        # Desktop shell, navigation, player, and track UI
+│       ├── pages/             # Home, Search, Spotify, Recap, Library, Podcasts, Settings
 │       ├── store/             # Zustand player, UI, and library stores
-│       ├── lib/               # usePlayer hook (mpv + HTML5 Audio fallback)
-│       └── styles/            # globals.css with Material You CSS variables
+│       ├── lib/               # Tauri bridge and player integration
+│       └── styles/            # Signal palette and desktop styling
 │
 ├── .github/workflows/         # Automated Linux + Windows CI/CD build matrix
 ├── assets/                    # App icons & branding resources

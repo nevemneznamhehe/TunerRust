@@ -237,8 +237,8 @@ app.whenReady().then(() => {
     const currentVersion = app.getVersion();
     try {
       const res = await net.fetch(
-        'https://api.github.com/repos/hari45wavin/archivetune-desktop/releases/latest',
-        { headers: { 'User-Agent': `ArchiveTune-Desktop/${currentVersion}` } }
+        'https://api.github.com/repos/nevemneznamhehe/TunerRust/releases/latest',
+        { headers: { 'User-Agent': `TuneRust/${currentVersion}` } }
       );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const release: any = await res.json();
@@ -249,7 +249,7 @@ app.whenReady().then(() => {
         currentVersion,
         latestVersion: latestTag || currentVersion,
         hasUpdate,
-        url: release?.html_url || 'https://github.com/hari45wavin/archivetune-desktop/releases',
+        url: release?.html_url || 'https://github.com/nevemneznamhehe/TunerRust/releases',
       };
     } catch (err: any) {
       return { ok: false, currentVersion, error: err?.message || String(err) };

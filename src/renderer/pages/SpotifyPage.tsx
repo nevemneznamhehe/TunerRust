@@ -20,7 +20,9 @@ export default function SpotifyPage() {
   // Status query
   const { data: status, isLoading: statusLoading } = useQuery({
     queryKey: ['spotifyStatus'],
-    queryFn: () => window.electronAPI?.spotify.getStatus() ?? Promise.resolve({ connected: false }),
+    queryFn: () =>
+      window.electronAPI?.spotify.getStatus() ??
+      Promise.resolve({ connected: false, configured: false }),
   });
 
   // Login mutation
@@ -28,7 +30,7 @@ export default function SpotifyPage() {
     mutationFn: async () => {
       setErrorMessage(null);
       const res = await window.electronAPI?.spotify.login();
-      if (!res.ok) throw new Error(res.error || 'Login canceled or failed');
+      if (!res?.ok) throw new Error(res?.error || 'Spotify login did not complete.');
       return res;
     },
     onSuccess: () => {
@@ -36,8 +38,8 @@ export default function SpotifyPage() {
       queryClient.invalidateQueries({ queryKey: ['spotifyLiked'] });
       queryClient.invalidateQueries({ queryKey: ['spotifyPlaylists'] });
     },
-    onError: (err: any) => {
-      setErrorMessage(err.message || 'Login failed');
+    onError: (err: unknown) => {
+      setErrorMessage(err instanceof Error ? err.message : String(err));
     },
   });
 
@@ -46,7 +48,7 @@ export default function SpotifyPage() {
     mutationFn: async (cookie: string) => {
       setErrorMessage(null);
       const res = await window.electronAPI?.spotify.connectManual(cookie);
-      if (!res.ok) throw new Error(res.error || 'Invalid sp_dc cookie');
+      if (!res?.ok) throw new Error(res?.error || 'Spotify connection did not complete.');
       return res;
     },
     onSuccess: () => {
@@ -56,8 +58,8 @@ export default function SpotifyPage() {
       setShowManualCookie(false);
       setSpDcInput('');
     },
-    onError: (err: any) => {
-      setErrorMessage(err.message || 'Connection failed');
+    onError: (err: unknown) => {
+      setErrorMessage(err instanceof Error ? err.message : String(err));
     },
   });
 
@@ -71,21 +73,25 @@ export default function SpotifyPage() {
   });
 
   // Liked songs query
-  const { data: likedSongs = [], isLoading: likedLoading } = useQuery<Track[]>({
+  const { data: likedSongs = [], isLoading: likedLoading, error: likedError } = useQuery<Track[]>({
     queryKey: ['spotifyLiked'],
     queryFn: () => window.electronAPI?.spotify.getLikedSongs(50) ?? Promise.resolve([]),
     enabled: !!status?.connected,
   });
 
   // Playlists query
-  const { data: playlists = [], isLoading: playlistsLoading } = useQuery({
+  const { data: playlists = [], isLoading: playlistsLoading, error: playlistsError } = useQuery({
     queryKey: ['spotifyPlaylists'],
     queryFn: () => window.electronAPI?.spotify.getPlaylists(50) ?? Promise.resolve([]),
     enabled: !!status?.connected,
   });
 
   // Selected playlist tracks query
-  const { data: playlistTracks = [], isLoading: playlistTracksLoading } = useQuery<Track[]>({
+  const {
+    data: playlistTracks = [],
+    isLoading: playlistTracksLoading,
+    error: playlistTracksError,
+  } = useQuery<Track[]>({
     queryKey: ['spotifyPlaylistTracks', selectedPlaylist?.id],
     queryFn: () =>
       selectedPlaylist
@@ -124,6 +130,13 @@ export default function SpotifyPage() {
           </p>
         </div>
 
+        {status && !status.configured && (
+          <div className="p-3 rounded-xl bg-surface-container text-xs text-on-surface-variant">
+            Secure Web Login needs the TuneRust Spotify app Client ID configured by the app publisher.
+            You can still connect with a valid access token or <code>sp_dc</code> cookie.
+          </div>
+        )}
+
         {errorMessage && (
           <div className="flex items-center gap-2 p-3 bg-error/20 border border-error/30 text-error rounded-xl text-xs">
             <AlertCircle size={16} />
@@ -138,7 +151,7 @@ export default function SpotifyPage() {
             className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl bg-[#1DB954] hover:bg-[#1ed760] text-black font-bold text-sm transition-all shadow-md disabled:opacity-50"
           >
             <LogIn size={18} />
-            {loginMutation.isPending ? 'Logging in... Check Spotify login window' : 'Connect with Spotify (Web Login)'}
+            {loginMutation.isPending ? 'Waiting for Spotify authorization...' : 'Connect with Spotify (Secure Web Login)'}
           </button>
 
           <div className="relative flex py-2 items-center">
@@ -273,6 +286,10 @@ export default function SpotifyPage() {
                 <div key={i} className="h-12 bg-surface-container rounded-xl animate-pulse" />
               ))}
             </div>
+          ) : playlistTracksError ? (
+            <div className="p-3 rounded-xl bg-error/20 text-error text-xs">
+              Could not load playlist tracks: {String(playlistTracksError)}
+            </div>
           ) : (
             <div className="space-y-1">
               {playlistTracks.map((track, i) => (
@@ -330,6 +347,10 @@ export default function SpotifyPage() {
                     <div key={i} className="h-12 bg-surface-container rounded-xl animate-pulse" />
                   ))}
                 </div>
+              ) : likedError ? (
+                <div className="p-3 rounded-xl bg-error/20 text-error text-xs">
+                  Could not load Spotify Liked Songs: {String(likedError)}
+                </div>
               ) : likedSongs.length > 0 ? (
                 <div className="space-y-1">
                   {likedSongs.map((track, i) => (
@@ -352,6 +373,10 @@ export default function SpotifyPage() {
                   {Array.from({ length: 6 }).map((_, i) => (
                     <div key={i} className="aspect-square bg-surface-container rounded-2xl animate-pulse" />
                   ))}
+                </div>
+              ) : playlistsError ? (
+                <div className="p-3 rounded-xl bg-error/20 text-error text-xs">
+                  Could not load Spotify playlists: {String(playlistsError)}
                 </div>
               ) : playlists.length > 0 ? (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">

@@ -276,6 +276,15 @@ interface UIState {
   setCanvasEnabled: (enabled: boolean) => void;
 }
 
+function setColorToken(token: string, color: string) {
+  document.documentElement.style.setProperty(`--md-${token}`, color);
+  const hex = color.match(/^#([a-f\d]{6})$/i)?.[1];
+  if (hex) {
+    const rgb = [0, 2, 4].map((offset) => parseInt(hex.slice(offset, offset + 2), 16));
+    document.documentElement.style.setProperty(`--md-${token}-rgb`, rgb.join(', '));
+  }
+}
+
 export const useUIStore = create<UIState>((set) => ({
   page: 'home',
   showNowPlaying: false,
@@ -295,29 +304,29 @@ export const useUIStore = create<UIState>((set) => ({
     set({ theme });
     savePrefs({ theme });
     if (theme === 'amoled') {
-      document.documentElement.style.setProperty('--md-surface', '#000000');
-      document.documentElement.style.setProperty('--md-surface-container', '#0a0a0c');
-      document.documentElement.style.setProperty('--md-surface-container-high', '#141418');
-      document.documentElement.style.setProperty('--md-surface-container-highest', '#1e1e24');
+      setColorToken('surface', '#000000');
+      setColorToken('surface-container', '#0a0a0c');
+      setColorToken('surface-container-high', '#141418');
+      setColorToken('surface-container-highest', '#1e1e24');
     } else if (theme === 'light') {
-      document.documentElement.style.setProperty('--md-surface', '#fdf7ff');
-      document.documentElement.style.setProperty('--md-surface-container', '#f3ecf6');
-      document.documentElement.style.setProperty('--md-surface-container-high', '#eee6f0');
-      document.documentElement.style.setProperty('--md-surface-container-highest', '#e8e0ea');
-      document.documentElement.style.setProperty('--md-on-surface', '#1d1a20');
-      document.documentElement.style.setProperty('--md-on-surface-variant', '#49454e');
+      setColorToken('surface', '#fdf7ff');
+      setColorToken('surface-container', '#f3ecf6');
+      setColorToken('surface-container-high', '#eee6f0');
+      setColorToken('surface-container-highest', '#e8e0ea');
+      setColorToken('on-surface', '#1d1a20');
+      setColorToken('on-surface-variant', '#49454e');
     } else {
-      document.documentElement.style.setProperty('--md-surface', '#141218');
-      document.documentElement.style.setProperty('--md-surface-container', '#1e1b22');
-      document.documentElement.style.setProperty('--md-surface-container-high', '#2b2831');
-      document.documentElement.style.setProperty('--md-surface-container-highest', '#36343b');
-      document.documentElement.style.setProperty('--md-on-surface', '#e6e1e5');
-      document.documentElement.style.setProperty('--md-on-surface-variant', '#cac4d0');
+      setColorToken('surface', '#080c12');
+      setColorToken('surface-container', '#0c121b');
+      setColorToken('surface-container-high', '#121b27');
+      setColorToken('surface-container-highest', '#1a2734');
+      setColorToken('on-surface', '#e6f0f2');
+      setColorToken('on-surface-variant', '#9aadb6');
     }
   },
   setSeedColor: (seedColor) => {
     set({ seedColor });
-    document.documentElement.style.setProperty('--md-primary', seedColor);
+    setColorToken('primary', seedColor);
     savePrefs({ seedColor });
   },
 }));

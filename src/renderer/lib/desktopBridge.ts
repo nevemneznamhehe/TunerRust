@@ -63,10 +63,12 @@ const desktopApi = {
     logout: () => call('ytmusic:logout'),
   },
   spotify: {
-    getStatus: () => call('spotify:getStatus'),
-    login: () => call('spotify:login'),
-    connectManual: (spDc: string) => call('spotify:connectManual', spDc),
-    disconnect: () => call('spotify:disconnect'),
+    getStatus: () =>
+      call<{ connected: boolean; configured: boolean; user?: JsonRecord }>('spotify:getStatus'),
+    login: () => call<{ ok: boolean; user?: JsonRecord }>('spotify:login'),
+    connectManual: (spDc: string) =>
+      call<{ ok: boolean; user?: JsonRecord }>('spotify:connectManual', spDc),
+    disconnect: () => call<{ ok: boolean }>('spotify:disconnect'),
     getLikedSongs: (limit?: number, offset?: number) =>
       call('spotify:getLikedSongs', limit, offset),
     getPlaylists: (limit?: number) => call('spotify:getPlaylists', limit),
@@ -93,11 +95,20 @@ const desktopApi = {
       call('lyrics:get', title, artist, duration, videoId),
   },
   scrobble: {
-    configure: (apiKey: string, apiSecret: string, sessionKey: string) =>
-      call('scrobble:configure', apiKey, apiSecret, sessionKey),
+    getStatus: () =>
+      call<{ ok: boolean; configured: boolean; connected: boolean; username?: string }>(
+        'scrobble:getStatus',
+      ),
+    login: (username: string, password: string) =>
+      call<{ ok: boolean; connected: boolean; username: string }>(
+        'scrobble:login',
+        username,
+        password,
+      ),
+    logout: () => call<{ ok: boolean; connected: boolean }>('scrobble:logout'),
     configureListenBrainz: (token: string) => call('scrobble:configureListenBrainz', token),
-    updateNowPlaying: (track: JsonRecord) => call('scrobble:nowPlaying', track),
-    scrobble: (track: JsonRecord) => call('scrobble:scrobble', track),
+    updateNowPlaying: (track: JsonRecord) => call<{ ok: boolean }>('scrobble:nowPlaying', track),
+    scrobble: (track: JsonRecord) => call<{ ok: boolean }>('scrobble:scrobble', track),
   },
   sponsorblock: {
     getSegments: (videoId: string) => call('sponsorblock:getSegments', videoId),
@@ -115,12 +126,18 @@ const desktopApi = {
     removeTrackFromPlaylist: (playlistId: string, trackId: string) =>
       call('storage:removeTrackFromPlaylist', playlistId, trackId),
     recordPlay: (track: JsonRecord) => call('storage:recordPlay', track),
+    recordListeningTime: (eventId: string, seconds: number) =>
+      call('storage:recordListeningTime', eventId, seconds),
     savePreferences: (partial: JsonRecord) => call('storage:savePreferences', partial),
     saveDirectories: (directories: string[]) => call('storage:saveDirectories', directories),
     exportM3U: (playlistId: string) => call('storage:exportM3U', playlistId),
     importM3U: () => call('storage:importM3U'),
     exportBackup: () => call('storage:exportBackup'),
     importBackup: () => call('storage:importBackup'),
+  },
+  stats: {
+    getRecap: (startMs: number, endMs: number) =>
+      call('stats:getRecap', startMs, endMs),
   },
   ai: {
     getConfig: () => call('ai:getConfig'),

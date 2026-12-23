@@ -1,6 +1,6 @@
 [package]
 name = "tunerust"
-version = "1.2.0"
+version = "1.2.1"
 description = "TuneRust desktop music player"
 authors = ["hari45wavin"]
 edition = "2021"
@@ -9,19 +9,23 @@ edition = "2021"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-iced = { version = "0.13.1", features = ["image", "tokio"] }
+base64 = "0.22"
 lofty = "0.26"
-rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+semver = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tauri = { version = "2", features = [] }
+sha2 = "0.10"
+tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-dialog = { version = "2", default-features = false, features = ["xdg-portal"] }
 tauri-plugin-opener = "2"
 quick-xml = "0.42"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
-rodio = { version = "0.23", default-features = false, features = ["playback", "flac", "mp3", "mp4", "vorbis", "wav"] }
+md5 = "0.7"
 url = "2"
 uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
+iced = { version = "0.13.1", features = ["image", "tokio"] }
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+rodio = { version = "0.23", default-features = false, features = ["playback", "flac", "mp3", "mp4", "vorbis", "wav"] }
 tempfile = "3"

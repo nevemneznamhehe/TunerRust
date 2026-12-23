@@ -6,6 +6,7 @@
  */
 
 import { useCallback, useEffect } from 'react';
+import { convertFileSrc } from '@tauri-apps/api/core';
 import {
   usePlayerStore,
   useLibraryStore,
@@ -71,7 +72,7 @@ declare global {
         logout: () => Promise<{ ok: boolean }>;
       };
       spotify: {
-        getStatus: () => Promise<{ connected: boolean; user?: any }>;
+        getStatus: () => Promise<{ connected: boolean; configured: boolean; user?: any }>;
         login: () => Promise<{ ok: boolean; user?: any; error?: string }>;
         connectManual: (spDc: string) => Promise<{ ok: boolean; user?: any; error?: string }>;
         disconnect: () => Promise<{ ok: boolean }>;
@@ -94,7 +95,18 @@ declare global {
         }>;
       };
       scrobble: {
-        configure: (apiKey: string, apiSecret: string, sessionKey: string) => Promise<{ ok: boolean }>;
+        getStatus: () => Promise<{
+          ok: boolean;
+          configured: boolean;
+          connected: boolean;
+          username?: string;
+        }>;
+        login: (username: string, password: string) => Promise<{
+          ok: boolean;
+          connected: boolean;
+          username: string;
+        }>;
+        logout: () => Promise<{ ok: boolean; connected: boolean }>;
         configureListenBrainz: (token: string) => Promise<{ ok: boolean }>;
         updateNowPlaying: (track: object) => Promise<{ ok: boolean }>;
         scrobble: (track: object) => Promise<{ ok: boolean }>;
@@ -144,6 +156,10 @@ declare global {
         recordPlay: (track: Track) => Promise<{
           playStats: Record<string, TrackPlayStat>;
           totalListeningSeconds: number;
+          playEventId: string;
+        }>;
+        recordListeningTime: (eventId: string, seconds: number) => Promise<{
+          totalListeningSeconds: number;
         }>;
         savePreferences: (partial: Record<string, unknown>) => Promise<Record<string, unknown>>;
         saveDirectories: (dirs: string[]) => Promise<string[]>;
@@ -159,6 +175,22 @@ declare global {
             playStats: Record<string, TrackPlayStat>;
             totalListeningSeconds: number;
           };
+        }>;
+      };
+      stats: {
+        getRecap: (startMs: number, endMs: number) => Promise<{
+          playCount: number;
+          uniqueTracks: number;
+          uniqueArtists: number;
+          listeningSeconds: number;
+          topTracks: Array<{
+            id: string;
+            title?: string;
+            artist?: string;
+            plays: number;
+            listenedSeconds: number;
+          }>;
+          topArtists: Array<{ name: string; plays: number; listenedSeconds: number }>;
         }>;
       };
       ai: {
@@ -210,6 +242,11 @@ let crossfadeTimer: ReturnType<typeof setInterval> | null = null;
 let crossfadeTriggeredForId: string | null = null;
 let usingHtml5Fallback = false;
 let playbackStartTimestamp = 0;
+let activePlayEventId: string | null = null;
+let lastListeningPosition: number | null = null;
+let pendingListeningSeconds = 0;
+let queuedListeningChunks: Array<{ eventId: string; seconds: number }> = [];
+let flushingListeningChunks = false;
 let fallbackEndedHandler: (() => void) | null = null;
 let activeSkipSegments: Array<{ start: number; end: number; category: string }> = [];
 let lastSkippedEnd = -1;
@@ -245,12 +282,71 @@ function broadcastTogetherSnapshot(positionOverride?: number) {
     .catch(() => {});
 }
 
+async function flushListeningTime() {
+  if (activePlayEventId && pendingListeningSeconds > 0) {
+    while (pendingListeningSeconds > 0) {
+      const seconds = Math.min(60, pendingListeningSeconds);
+      queuedListeningChunks.push({ eventId: activePlayEventId, seconds });
+      pendingListeningSeconds -= seconds;
+    }
+  }
+  const api = window.electronAPI;
+  if (!api || flushingListeningChunks || queuedListeningChunks.length === 0) return;
+
+  flushingListeningChunks = true;
+  try {
+    while (queuedListeningChunks.length > 0) {
+      const chunk = queuedListeningChunks[0];
+      const result = await api.storage.recordListeningTime(chunk.eventId, chunk.seconds);
+      queuedListeningChunks.shift();
+      const library = useLibraryStore.getState();
+      library.setStats(library.playStats, result.totalListeningSeconds);
+    }
+  } catch (error) {
+    console.error('Could not save listening time:', error);
+  } finally {
+    flushingListeningChunks = false;
+  }
+}
+
+function recordListeningProgress(position: number) {
+  if (!activePlayEventId) {
+    lastListeningPosition = position;
+    return;
+  }
+  const previous = lastListeningPosition;
+  lastListeningPosition = position;
+  if (previous === null || !usePlayerStore.getState().isPlaying) return;
+
+  const elapsed = position - previous;
+  if (elapsed > 0 && elapsed <= 2.5) {
+    pendingListeningSeconds += elapsed;
+    if (pendingListeningSeconds >= 15) void flushListeningTime();
+  }
+}
+
+async function recordPlayEvent(track: Track) {
+  await flushListeningTime();
+  activePlayEventId = null;
+  pendingListeningSeconds = 0;
+  lastListeningPosition = 0;
+
+  try {
+    const stats = await window.electronAPI?.storage.recordPlay(track);
+    if (!stats) return;
+    useLibraryStore.getState().setStats(stats.playStats, stats.totalListeningSeconds);
+    activePlayEventId = stats.playEventId;
+  } catch (error) {
+    console.error('Could not save play event:', error);
+  }
+}
+
 async function resolveTrackStream(track: Track): Promise<{ url: string; ytVideoId: string | null }> {
   const api = window.electronAPI;
   if (!api) throw new Error('Electron API unavailable');
 
   if (track.source === 'local' && track.path) {
-    return { url: `file://${track.path.replace(/\\/g, '/')}`, ytVideoId: null };
+    return { url: convertFileSrc(track.path), ytVideoId: null };
   }
   if (track.source === 'podcast' && track.path) {
     return { url: track.path, ytVideoId: null };
@@ -296,6 +392,7 @@ function attachFallbackListeners(audio: HTMLAudioElement) {
     const pos = audio.currentTime || 0;
     const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : store.duration;
     store.setPosition(pos);
+    recordListeningProgress(pos);
     if (dur > 0 && dur !== store.duration) {
       store.setDuration(dur);
     }
@@ -330,6 +427,7 @@ function attachFallbackListeners(audio: HTMLAudioElement) {
 
   audio.onended = () => {
     if (!usingHtml5Fallback || fallbackAudio !== audio || crossfadeTimer) return;
+    void flushListeningTime();
     fallbackEndedHandler?.();
   };
 }
@@ -356,6 +454,7 @@ async function startHtml5Crossfade(crossfadeSec: number) {
     usePlayerStore.getState().setCurrentTrack(next);
     usePlayerStore.getState().setPosition(0);
     playbackStartTimestamp = Math.floor(Date.now() / 1000);
+    await recordPlayEvent(next);
     activeSkipSegments = [];
     lastSkippedEnd = -1;
     if (ytVideoId && usePlayerStore.getState().sponsorBlockEnabled) {
@@ -426,6 +525,10 @@ export function usePlayer() {
     const api = window.electronAPI;
     if (!api) return;
 
+    await flushListeningTime();
+    activePlayEventId = null;
+    lastListeningPosition = null;
+    pendingListeningSeconds = 0;
     setLoading(true);
     usePlayerStore.getState().setPlaybackError(null);
     setCurrentTrack(track);
@@ -479,12 +582,7 @@ export function usePlayer() {
       setLoading(false);
       playbackStartTimestamp = Math.floor(Date.now() / 1000);
 
-      api.storage
-        ?.recordPlay(track)
-        .then((stats) => {
-          if (stats) useLibraryStore.getState().setStats(stats.playStats, stats.totalListeningSeconds);
-        })
-        .catch(() => {});
+      await recordPlayEvent(track);
 
       api.scrobble.updateNowPlaying({
         artist: track.artist,
@@ -506,6 +604,7 @@ export function usePlayer() {
   const pause = useCallback(async () => {
     if (usingHtml5Fallback && fallbackAudio) {
       fallbackAudio.pause();
+      await flushListeningTime();
     } else {
       await window.electronAPI?.player.pause();
     }
