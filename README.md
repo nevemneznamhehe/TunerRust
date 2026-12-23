@@ -1,26 +1,24 @@
 # 🌸 TuneRust
 
-> **A Rust-powered desktop music player with a familiar local-library and streaming interface.**
+> **A Rust-native desktop music player with a familiar local-library and streaming interface.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-purple.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-blue.svg)]()
-[![Rust](https://img.shields.io/badge/Rust-Tauri-DEA584.svg)](https://tauri.app/)
-[![React](https://img.shields.io/badge/React-18-61DAFB.svg)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6.svg)](https://www.typescriptlang.org/)
+[![Rust](https://img.shields.io/badge/Rust-Iced-DEA584.svg)](https://iced.rs/)
 
 ---
 
 ## 🌟 Overview
 
-TuneRust is the Rust-hosted continuation of ArchiveTune Desktop. It uses **Tauri 2** for the native desktop host and keeps the existing React interface while its Electron backend is being migrated to Rust.
+TuneRust is the Rust-native continuation of ArchiveTune Desktop. Its active desktop interface is built with **Iced**, with native Rust views and local audio playback.
 
-The migration keeps the Material You interface and its renderer contracts while replacing the desktop host. The old Electron feature modules remain in `src/main` as reference code; they are not loaded by TuneRust.
+The original Electron implementation remains in `src/main` and `src/renderer` as a feature reference while the remaining services are ported. Those files are not loaded by the Iced application. Legacy Tauri and JavaScript build scaffolding is still present during this migration, so this is not yet a fully cleaned Rust-only repository.
 
 ### Rust migration status
 
-The Rust host currently provides window controls, persistent favorites/playlists/preferences/listening history and podcast subscriptions, recursive local audio discovery with filename-based metadata, LRCLib lyrics lookup, SponsorBlock segment lookup, Apple Podcasts search and RSS feed parsing, and a built-in TuneRust Marketplace with native themes and UI extensions. The initial catalog is bundled and only supports reviewed TuneRust package IDs; it does not execute third-party JavaScript. YouTube Music lyrics fallback, playback/stream resolution, Spotify and YouTube Music accounts, AI translation, scrobbling, Discord presence, Together Mode, backups, and M3U import/export remain to be ported and return explicit not-implemented errors.
+The Iced application currently provides local music scanning with embedded tag and duration extraction, local playback, search, favorites and playlists, synced LRCLib lyrics with line seeking, podcast search and RSS feeds, settings, and a built-in TuneRust Marketplace with native themes and UI extensions. The initial catalog is bundled and only supports reviewed TuneRust package IDs; it does not execute third-party JavaScript. YouTube Music lyrics fallback, streaming and account integrations, AI translation, scrobbling, Discord presence, Together Mode, backups, and M3U import/export remain to be ported.
 
-The interface remains React/TypeScript for feature continuity; this is a Rust desktop-backend migration, not a Rust rewrite of the renderer.
+The Rust GUI and backend are still under active migration; feature parity with ArchiveTune Desktop is incomplete.
 
 This repository addresses upstream ArchiveTune requests:
 * **[#584: Linux version (flatpak/appimage)](https://github.com/rukamori/ArchiveTune/issues/584)**
@@ -31,7 +29,7 @@ This repository addresses upstream ArchiveTune requests:
 
 ## 📦 Download (Windows & Linux)
 
-TuneRust packaging is configured for Windows NSIS and Linux AppImage builds. Release downloads will be published from the TuneRust fork after feature parity work is complete.
+The repository still has legacy Tauri packaging configuration for Windows NSIS and Linux AppImage builds. Release packaging has not yet been migrated to the native Iced app.
 
 ---
 
@@ -62,20 +60,19 @@ The table below describes the inherited product scope; feature parity is still i
 
 ### 1. Prerequisites
 
-Install Node.js 20+, Rust via rustup, and the platform prerequisites required by [Tauri 2](https://tauri.app/start/prerequisites/). On Windows, install Visual Studio Build Tools with **Desktop development with C++**, the MSVC x64/x86 tools, and a Windows SDK; keep `cargo` and `rustc` on `PATH`.
+Install Rust via rustup and the platform build prerequisites for Iced and audio playback. On Windows, install Visual Studio Build Tools with **Desktop development with C++**, the MSVC tools, and a Windows SDK; keep `cargo` and `rustc` on `PATH`. The native Iced app can be started directly with Cargo; the current crate still carries legacy Tauri scaffolding while packaging is being replaced.
 
 ### 2. Run Locally
 
-```bash
-npm install
-npm run dev
+```powershell
+cargo run --manifest-path src-tauri\Cargo.toml
 ```
 
 ### 3. Build & Package
 
-```bash
-npm run typecheck
-npm run build        # Build the Tauri app for the current platform
+```powershell
+cargo test --manifest-path src-tauri\Cargo.toml
+cargo build --release --manifest-path src-tauri\Cargo.toml
 ```
 
 ---
@@ -84,9 +81,9 @@ npm run build        # Build the Tauri app for the current platform
 
 ```
 archivetune-desktop/
-├── src-tauri/                 # Rust/Tauri desktop host
+├── src-tauri/                 # Rust/Iced application and native services
 ├── src/
-│   ├── main/                  # Legacy Electron backend reference (not loaded)
+│   ├── main/                  # Legacy Electron feature reference (not loaded)
 │   │   ├── index.ts           # Window lifecycle, tray, updates, IPC registration
 │   │   ├── binaries.ts        # Cross-platform binary & system/VPN proxy resolver
 │   │   ├── player.ts          # mpv IPC engine (UNIX sockets / Windows Named Pipes)
@@ -103,7 +100,7 @@ archivetune-desktop/
 │   │   ├── podcasts.ts        # Apple Podcasts search & RSS feed parser
 │   │   └── preload.ts         # Secure contextBridge API for renderer
 │   │
-│   └── renderer/              # React + Vite interface
+│   └── renderer/              # Legacy React interface reference (not loaded)
 │       ├── components/        # TitleBar, Sidebar, MiniPlayer, NowPlayingOverlay, TrackRow
 │       ├── pages/             # Home, Search, Spotify, Library, Podcasts, Settings
 │       ├── store/             # Zustand player, UI, and library stores
@@ -112,7 +109,7 @@ archivetune-desktop/
 │
 ├── .github/workflows/         # Automated Linux + Windows CI/CD build matrix
 ├── assets/                    # App icons & branding resources
-├── package.json               # Frontend and Tauri CLI scripts
+├── package.json               # Legacy frontend and Tauri tooling
 └── tsconfig.json              # TypeScript configuration
 ```
 

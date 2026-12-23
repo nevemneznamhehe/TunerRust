@@ -1,3 +1,7 @@
+use lofty::{
+    file::{AudioFile, TaggedFileExt},
+    tag::ItemKey,
+};
 use serde::Serialize;
 use std::{
     fs,
@@ -80,7 +84,7 @@ fn is_audio_file(path: &Path) -> bool {
 }
 
 fn metadata_for_path(path: &Path) -> TrackMetadata {
-    let title = path
+    let filename_title = path
         .file_stem()
         .and_then(|name| name.to_str())
         .unwrap_or("Unknown Track")
@@ -90,24 +94,63 @@ fn metadata_for_path(path: &Path) -> TrackMetadata {
         .and_then(|extension| extension.to_str())
         .unwrap_or_default()
         .to_ascii_uppercase();
+    let tagged_file = lofty::read_from_path(path).ok();
+    let tag = tagged_file
+        .as_ref()
+        .and_then(|file| file.primary_tag().or_else(|| file.first_tag()));
+    let artist = tag
+        .and_then(|tag| tag.get_string(ItemKey::TrackArtist))
+        .or_else(|| tag.and_then(|tag| tag.get_string(ItemKey::AlbumArtist)))
+        .unwrap_or("Unknown Artist")
+        .to_string();
+    let album_artist = tag
+        .and_then(|tag| tag.get_string(ItemKey::AlbumArtist))
+        .unwrap_or(&artist)
+        .to_string();
+    let year = tag
+        .and_then(|tag| {
+            tag.get_string(ItemKey::RecordingDate)
+                .or_else(|| tag.get_string(ItemKey::Year))
+        })
+        .and_then(|date| {
+            date.split(|character: char| !character.is_ascii_digit())
+                .find(|part| part.len() >= 4)
+                .and_then(|part| part[..4].parse().ok())
+        })
+        .unwrap_or_default();
+    let track_number = tag
+        .and_then(|tag| tag.get_string(ItemKey::TrackNumber))
+        .and_then(|track| track.split('/').next())
+        .and_then(|track| track.trim().parse().ok())
+        .unwrap_or_default();
+
     TrackMetadata {
         path: path.to_string_lossy().into_owned(),
-        title,
-        artist: "Unknown Artist".into(),
-        album: "Unknown Album".into(),
-        album_artist: "Unknown Artist".into(),
-        track_number: 0,
-        duration: 0.0,
-        year: 0,
+        title: tag
+            .and_then(|tag| tag.get_string(ItemKey::TrackTitle))
+            .unwrap_or(&filename_title)
+            .to_string(),
+        artist,
+        album: tag
+            .and_then(|tag| tag.get_string(ItemKey::AlbumTitle))
+            .unwrap_or("Unknown Album")
+            .to_string(),
+        album_artist,
+        track_number,
+        duration: tagged_file
+            .as_ref()
+            .map(|file| file.properties().duration().as_secs_f64())
+            .unwrap_or_default(),
+        year,
         format,
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::scan;
+    use super::{metadata_for_path, scan};
     use serde_json::json;
-    use std::fs;
+    use std::{fs, path::Path};
 
     #[test]
     fn recursive_scan_includes_supported_audio_only() {
@@ -123,5 +166,15 @@ mod tests {
         assert_eq!(tracks.as_array().unwrap().len(), 2);
         assert!(tracks[0]["path"].as_str().unwrap().ends_with("Song.FLAC"));
         assert_eq!(tracks[0]["format"], "FLAC");
+    }
+
+    #[test]
+    fn unreadable_audio_metadata_falls_back_to_filename() {
+        let metadata = metadata_for_path(Path::new("C:\\Music\\01 - Song.mp3"));
+
+        assert_eq!(metadata.title, "01 - Song");
+        assert_eq!(metadata.artist, "Unknown Artist");
+        assert_eq!(metadata.album, "Unknown Album");
+        assert_eq!(metadata.duration, 0.0);
     }
 }

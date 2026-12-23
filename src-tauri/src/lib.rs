@@ -1,3 +1,4 @@
+mod iced_app;
 mod library;
 mod lyrics;
 mod marketplace;
@@ -80,6 +81,10 @@ fn argument(args: &[Value], index: usize) -> Result<&Value, String> {
 }
 
 pub fn run() {
+    iced_app::run();
+}
+
+pub fn run_tauri() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
