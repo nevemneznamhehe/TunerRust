@@ -1,10 +1,10 @@
-# 🌸 ArchiveTune Desktop
+# 🌸 TuneRust
 
-> **The Cutest Music Player With Support for Local Files, Spotify Sync & YouTube Music — Now on Windows & Linux!**
+> **A Rust-powered desktop music player with a familiar local-library and streaming interface.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-purple.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-blue.svg)]()
-[![Electron](https://img.shields.io/badge/Electron-33-47848F.svg)](https://www.electronjs.org/)
+[![Rust](https://img.shields.io/badge/Rust-Tauri-DEA584.svg)](https://tauri.app/)
 [![React](https://img.shields.io/badge/React-18-61DAFB.svg)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6.svg)](https://www.typescriptlang.org/)
 
@@ -12,9 +12,15 @@
 
 ## 🌟 Overview
 
-ArchiveTune is widely loved on Android for its **Material You / Material 3** design, synced lyrics, Spotify integration, and seamless combination of local music libraries with YouTube Music streaming.
+TuneRust is the Rust-hosted continuation of ArchiveTune Desktop. It uses **Tauri 2** for the native desktop host and keeps the existing React interface while its Electron backend is being migrated to Rust.
 
-**ArchiveTune Desktop** brings the native desktop experience to **Windows** and **Linux**, built with **Electron + React + TypeScript + Tailwind CSS**, using Chromium's native network stack (InnerTube API) + **`mpv`** (with automatic built-in HTML5 Audio fallback on Windows) and bundled **`yt-dlp`**.
+The migration keeps the Material You interface and its renderer contracts while replacing the desktop host. The old Electron feature modules remain in `src/main` as reference code; they are not loaded by TuneRust.
+
+### Rust migration status
+
+The Rust host currently provides window controls, persistent favorites/playlists/preferences/listening history and podcast subscriptions, recursive local audio discovery with filename-based metadata, LRCLib lyrics lookup, SponsorBlock segment lookup, Apple Podcasts search and RSS feed parsing, and a built-in TuneRust Marketplace with native themes and UI extensions. The initial catalog is bundled and only supports reviewed TuneRust package IDs; it does not execute third-party JavaScript. YouTube Music lyrics fallback, playback/stream resolution, Spotify and YouTube Music accounts, AI translation, scrobbling, Discord presence, Together Mode, backups, and M3U import/export remain to be ported and return explicit not-implemented errors.
+
+The interface remains React/TypeScript for feature continuity; this is a Rust desktop-backend migration, not a Rust rewrite of the renderer.
 
 This repository addresses upstream ArchiveTune requests:
 * **[#584: Linux version (flatpak/appimage)](https://github.com/rukamori/ArchiveTune/issues/584)**
@@ -25,22 +31,18 @@ This repository addresses upstream ArchiveTune requests:
 
 ## 📦 Download (Windows & Linux)
 
-Grab the latest pre-built binaries from the [**Releases Page**](https://github.com/hari45wavin/archivetune-desktop/releases):
-
-* **Windows 10 / 11:**
-  * **Portable (`.exe`)**: Single executable — no installation needed.
-  * **Installer (`Setup.exe`)**: Standard NSIS setup installer with Start Menu shortcuts.
-* **Linux (x64):**
-  * **AppImage**: `chmod +x ArchiveTune-*.AppImage && ./ArchiveTune-*.AppImage`
-  * **Tarball (`.tar.gz`)**: Extract and run directly.
+TuneRust packaging is configured for Windows NSIS and Linux AppImage builds. Release downloads will be published from the TuneRust fork after feature parity work is complete.
 
 ---
 
 ## ✨ Features
 
+The table below describes the inherited product scope; feature parity is still in progress (see the migration status above).
+
 | Feature | Description |
 |---|---|
 | **🎨 Material You Dynamic Theming** | Full M3 dark, light, and AMOLED pure black themes with customizable seed accent color palettes. |
+| **🧩 TuneRust Marketplace** | Built-in catalog of TuneRust-native themes and safe UI extensions; Spicetify packages are not directly compatible. |
 | **🎵 YouTube Music Streaming** | Instant charts, search, and streaming via native InnerTube (`net.fetch`, VPN/proxy-aware) + `yt-dlp` fallback. |
 | **💚 Spotify Connect Integration** | Import & play Spotify Liked Songs and all Playlists (with full pagination) resolved to high-fidelity audio streams. |
 | **📁 Local Music Library** | Fast local directory scanning for MP3, FLAC, WAV, OGG, M4A, OPUS with ID3/tag parsing. |
@@ -60,25 +62,11 @@ Grab the latest pre-built binaries from the [**Releases Page**](https://github.c
 
 ### 1. Prerequisites
 
-On **Linux**, install `mpv` and `yt-dlp` for full `mpv` IPC audio and MP3 downloads:
-```bash
-# Arch Linux / Omarchy
-sudo pacman -S mpv yt-dlp nodejs npm
-
-# Ubuntu / Debian
-sudo apt update && sudo apt install -y mpv yt-dlp nodejs npm
-
-# Fedora
-sudo dnf install -y mpv yt-dlp nodejs npm
-```
-
-On **Windows**, Node.js 20+ is all that's needed for development (`yt-dlp.exe` is bundled in CI releases and built-in HTML5 Audio plays streams even without `mpv.exe`).
+Install Node.js 20+, Rust via rustup, and the platform prerequisites required by [Tauri 2](https://tauri.app/start/prerequisites/). On Windows, install Visual Studio Build Tools with **Desktop development with C++**, the MSVC x64/x86 tools, and a Windows SDK; keep `cargo` and `rustc` on `PATH`.
 
 ### 2. Run Locally
 
 ```bash
-git clone https://github.com/hari45wavin/archivetune-desktop.git
-cd archivetune-desktop
 npm install
 npm run dev
 ```
@@ -87,8 +75,7 @@ npm run dev
 
 ```bash
 npm run typecheck
-npm run dist:linux   # Linux AppImage / dir
-npm run dist:win     # Windows NSIS / portable (on Windows or Wine)
+npm run build        # Build the Tauri app for the current platform
 ```
 
 ---
@@ -97,8 +84,9 @@ npm run dist:win     # Windows NSIS / portable (on Windows or Wine)
 
 ```
 archivetune-desktop/
+├── src-tauri/                 # Rust/Tauri desktop host
 ├── src/
-│   ├── main/                  # Electron Main Process (Node.js)
+│   ├── main/                  # Legacy Electron backend reference (not loaded)
 │   │   ├── index.ts           # Window lifecycle, tray, updates, IPC registration
 │   │   ├── binaries.ts        # Cross-platform binary & system/VPN proxy resolver
 │   │   ├── player.ts          # mpv IPC engine (UNIX sockets / Windows Named Pipes)
@@ -115,7 +103,7 @@ archivetune-desktop/
 │   │   ├── podcasts.ts        # Apple Podcasts search & RSS feed parser
 │   │   └── preload.ts         # Secure contextBridge API for renderer
 │   │
-│   └── renderer/              # Electron Renderer Process (React + Vite)
+│   └── renderer/              # React + Vite interface
 │       ├── components/        # TitleBar, Sidebar, MiniPlayer, NowPlayingOverlay, TrackRow
 │       ├── pages/             # Home, Search, Spotify, Library, Podcasts, Settings
 │       ├── store/             # Zustand player, UI, and library stores
@@ -124,7 +112,7 @@ archivetune-desktop/
 │
 ├── .github/workflows/         # Automated Linux + Windows CI/CD build matrix
 ├── assets/                    # App icons & branding resources
-├── package.json               # Scripts & electron-builder config
+├── package.json               # Frontend and Tauri CLI scripts
 └── tsconfig.json              # TypeScript configuration
 ```
 

@@ -118,3 +118,24 @@ html, body, #root {
   opacity: 0;
   transition: opacity 300ms ease-out;
 }
+
+html[data-tunerust-compact='true'] .tunerust-sidebar {
+  width: 5rem;
+}
+html[data-tunerust-compact='true'] .tunerust-sidebar > div:first-child {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+html[data-tunerust-compact='true'] .tunerust-sidebar > div:first-child span,
+html[data-tunerust-compact='true'] .tunerust-sidebar button {
+  font-size: 0;
+}
+html[data-tunerust-compact='true'] .tunerust-sidebar button {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+html[data-tunerust-focus='true'] .tunerust-sidebar {
+  display: none;
+}

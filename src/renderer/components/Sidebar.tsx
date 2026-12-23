@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Home, Search, ListMusic, Library, Podcast, Settings, Music2 } from 'lucide-react';
+import { Home, Search, ListMusic, Library, Podcast, Settings, Music2, Puzzle } from 'lucide-react';
 
 const NAV_ITEMS = [
   { icon: Home, label: 'Home', path: '/home' },
@@ -8,6 +8,7 @@ const NAV_ITEMS = [
   { icon: ListMusic, label: 'Spotify', path: '/spotify' },
   { icon: Library, label: 'Library', path: '/library' },
   { icon: Podcast, label: 'Podcasts', path: '/podcasts' },
+  { icon: Puzzle, label: 'Marketplace', path: '/marketplace' },
   { icon: Settings, label: 'Settings', path: '/settings' },
 ];
 
@@ -16,11 +17,11 @@ export default function Sidebar() {
   const { pathname } = useLocation();
 
   return (
-    <aside className="w-56 shrink-0 bg-surface-container flex flex-col py-4 gap-1 border-r border-outline-variant">
+    <aside className="tunerust-sidebar w-56 shrink-0 bg-surface-container flex flex-col py-4 gap-1 border-r border-outline-variant">
       {/* Logo */}
       <div className="flex items-center gap-3 px-4 py-3 mb-2">
         <Music2 size={22} className="text-primary" />
-        <span className="font-semibold text-on-surface tracking-tight">ArchiveTune</span>
+        <span className="font-semibold text-on-surface tracking-tight">TuneRust</span>
       </div>
 
       {/* Nav items */}

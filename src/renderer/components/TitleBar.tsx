@@ -3,11 +3,14 @@ import { Minus, Square, X, Disc3 } from 'lucide-react';
 
 export default function TitleBar() {
   return (
-    <div className="titlebar-drag flex items-center h-10 px-4 bg-surface-container select-none shrink-0">
+    <div
+      data-tauri-drag-region
+      className="titlebar-drag flex items-center h-10 px-4 bg-surface-container select-none shrink-0"
+    >
       {/* App name */}
       <span className="inline-flex items-center gap-2 text-xs font-semibold text-on-surface-variant tracking-wide">
         <Disc3 size={15} className="text-primary" />
-        ArchiveTune
+        TuneRust
       </span>
 
       <div className="flex-1" />

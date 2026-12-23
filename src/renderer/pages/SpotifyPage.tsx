@@ -119,7 +119,7 @@ export default function SpotifyPage() {
           </div>
           <h1 className="text-3xl font-bold text-on-surface">Connect to Spotify</h1>
           <p className="text-sm text-on-surface-variant leading-relaxed">
-            Link your Spotify account to import your Liked Songs and Playlists directly into ArchiveTune.
+            Link your Spotify account to import your Liked Songs and Playlists directly into TuneRust.
             Songs are resolved and played via high-quality audio streams without requiring Spotify Premium.
           </p>
         </div>

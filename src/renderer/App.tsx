@@ -14,6 +14,9 @@ import PodcastsPage from './pages/PodcastsPage';
 import SettingsPage from './pages/SettingsPage';
 import { useUIStore, usePlayerStore } from './store';
 import { usePlayer, usePlayerEvents } from './lib/usePlayer';
+import MarketplacePage from './pages/MarketplacePage';
+import { invokeBackend } from './lib/desktopBridge';
+import { applyInstalledExtensions, InstalledAddons } from './lib/extensionRuntime';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -27,6 +30,18 @@ function AppContent() {
   const { currentTrack } = usePlayer();
   const playbackError = usePlayerStore((s) => s.playbackError);
   const setPlaybackError = usePlayerStore((s) => s.setPlaybackError);
+
+  useEffect(() => {
+    let active = true;
+    invokeBackend<InstalledAddons>('marketplace:getInstalled')
+      .then((addons) => {
+        if (active) applyInstalledExtensions(addons.extensions);
+      })
+      .catch((error: unknown) => console.error('Could not load installed extensions:', error));
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!playbackError) return;
@@ -52,6 +67,7 @@ function AppContent() {
             <Route path="/spotify" element={<SpotifyPage />} />
             <Route path="/library" element={<LibraryPage />} />
             <Route path="/podcasts" element={<PodcastsPage />} />
+            <Route path="/marketplace" element={<MarketplacePage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

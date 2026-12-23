@@ -704,7 +704,7 @@ export default function SettingsPage() {
               <div className="flex items-center gap-2.5">
                 <Info className="text-primary" size={20} />
                 <div>
-                  <h2 className="text-base font-semibold text-on-surface">ArchiveTune Desktop</h2>
+                  <h2 className="text-base font-semibold text-on-surface">TuneRust</h2>
                   <p className="text-xs text-on-surface-variant">Version 1.2.0 • mpv IPC + HTML5 Audio</p>
                 </div>
               </div>
@@ -739,7 +739,7 @@ export default function SettingsPage() {
                 Upstream ArchiveTune <ExternalLink size={12} />
               </button>
               <button
-                onClick={() => window.electronAPI?.openExternal('https://github.com/hari45wavin/archivetune-desktop')}
+                onClick={() => window.electronAPI?.openExternal('https://github.com/nevemneznamhehe/TunerRust')}
                 className="flex items-center gap-1.5 text-xs text-primary hover:underline"
               >
                 Desktop Repository <ExternalLink size={12} />
