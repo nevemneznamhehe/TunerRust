@@ -89,13 +89,13 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout release licenses
+        uses: actions/checkout@v4
+
       - name: Download All Artifacts
         uses: actions/download-artifact@v4
         with:
           path: artifacts
-
-      - name: Checkout release licenses
-        uses: actions/checkout@v4
 
       - name: Publish Release Assets
         env:
@@ -104,9 +104,21 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           FILES=()
+          HAS_APPIMAGE=false
+          HAS_WINDOWS=false
           while IFS= read -r -d '' file; do
             FILES+=("$file")
+            case "$file" in
+              *.AppImage) HAS_APPIMAGE=true ;;
+              *.exe) HAS_WINDOWS=true ;;
+            esac
           done < <(find artifacts -type f \( -name '*.AppImage' -o -name '*.exe' \) -print0)
+
+          if [[ "$HAS_APPIMAGE" != "true" || "$HAS_WINDOWS" != "true" ]]; then
+            echo "Expected both a Linux AppImage and a Windows installer in downloaded artifacts." >&2
+            exit 1
+          fi
+
           FILES+=(LICENSE LICENSE-MIT)
 
           NOTES="TuneRust is distributed under GPL-3.0-only. The full source for this exact release is available at https://github.com/${GH_REPO}/tree/${TAG} and in GitHub's automatically generated source archives. The release includes the GPL license and the retained MIT notice for MIT-licensed portions."

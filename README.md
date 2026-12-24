@@ -12,7 +12,7 @@
 
 TuneRust is a standalone application inspired by ArchiveTune Desktop. Its active interface is built with **React/Vite** and runs in a **Tauri 2** desktop shell, with application services and persistent storage implemented in Rust.
 
-The old Electron main-process implementation remains in `src/main` as a migration reference; it is not loaded by TuneRust. The former Iced prototype is kept test-only. This is a Rust-backed desktop app with a web frontend, not a Rust-only UI.
+The old Electron main-process implementation remains in `src/main` as a migration reference; it is not loaded by TuneRust. The former Iced prototype in `src-tauri/src/iced_app.rs` is included only for tests; Iced is a Cargo dev-dependency and is not part of release builds. This is a Rust-backed desktop app with a React/Vite frontend, not a Rust-only UI.
 
 ### Current implementation status
 
