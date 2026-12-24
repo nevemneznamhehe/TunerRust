@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Activity, BarChart3, Home, Search, ListMusic, Library, Podcast, Settings, Music2, Puzzle } from 'lucide-react';
+import { APP_VERSION } from '../lib/appVersion';
 
 const NAV_ITEMS = [
   { icon: Home, label: 'Home', path: '/home' },
@@ -66,7 +67,7 @@ export default function Sidebar() {
         </div>
         <div className="flex items-center justify-between px-2 mt-1 text-[9px] font-mono text-on-surface-variant/70">
           <span className="inline-flex items-center gap-1"><Activity size={10} /> SYSTEM</span>
-          <span>1.2.0</span>
+          <span>{APP_VERSION}</span>
         </div>
       </div>
     </aside>

@@ -153,7 +153,7 @@ async fn signed_request(
     params.insert("format".to_string(), "json".to_string());
     let client = Client::builder()
         .timeout(Duration::from_secs(20))
-        .user_agent("TuneRust/1.2.0")
+        .user_agent(concat!("TuneRust/", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|error| format!("Could not create Last.fm client: {error}"))?;
     let response = client

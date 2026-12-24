@@ -94,6 +94,9 @@ jobs:
         with:
           path: artifacts
 
+      - name: Checkout release licenses
+        uses: actions/checkout@v4
+
       - name: Publish Release Assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -104,9 +107,12 @@ jobs:
           while IFS= read -r -d '' file; do
             FILES+=("$file")
           done < <(find artifacts -type f \( -name '*.AppImage' -o -name '*.exe' \) -print0)
+          FILES+=(LICENSE LICENSE-MIT)
+
+          NOTES="TuneRust is distributed under GPL-3.0-only. The full source for this exact release is available at https://github.com/${GH_REPO}/tree/${TAG} and in GitHub's automatically generated source archives. The release includes the GPL license and the retained MIT notice for MIT-licensed portions."
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${FILES[@]}" --clobber
           else
-            gh release create "$TAG" "${FILES[@]}" --title "TuneRust $TAG (Windows & Linux)" --generate-notes
+            gh release create "$TAG" "${FILES[@]}" --title "TuneRust $TAG (Windows & Linux)" --generate-notes --notes "$NOTES"
           fi

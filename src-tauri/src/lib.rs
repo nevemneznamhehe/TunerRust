@@ -92,6 +92,9 @@ async fn backend_invoke(
         "scrobble:scrobble" => lastfm::scrobble(&lastfm_state, argument(&args, 0)?).await,
         "spotify:getStatus" => spotify_state.status(),
         "spotify:login" => spotify::login(window.app_handle(), &spotify_state, &store).await,
+        "spotify:loginOAuth" => {
+            spotify::login_oauth(window.app_handle(), &spotify_state, &store).await
+        }
         "spotify:connectManual" => {
             spotify::connect_manual(&spotify_state, &store, argument(&args, 0)?).await
         }

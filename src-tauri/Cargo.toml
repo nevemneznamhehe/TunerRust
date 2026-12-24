@@ -1,6 +1,7 @@
 [package]
 name = "tunerust"
-version = "1.2.1"
+version = "1.2.2"
+license = "GPL-3.0-only"
 description = "TuneRust desktop music player"
 authors = ["hari45wavin"]
 edition = "2021"

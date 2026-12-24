@@ -130,17 +130,10 @@ export default function SpotifyPage() {
           </p>
         </div>
 
-        {status && !status.configured && (
-          <div className="p-3 rounded-xl bg-surface-container text-xs text-on-surface-variant">
-            Secure Web Login needs the TuneRust Spotify app Client ID configured by the app publisher.
-            You can still connect with a valid access token or <code>sp_dc</code> cookie.
-          </div>
-        )}
-
         {errorMessage && (
-          <div className="flex items-center gap-2 p-3 bg-error/20 border border-error/30 text-error rounded-xl text-xs">
-            <AlertCircle size={16} />
-            <span>{errorMessage}</span>
+          <div className="flex items-start gap-2 p-3 bg-error/20 border border-error/30 text-error rounded-xl text-xs">
+            <AlertCircle size={16} className="shrink-0 mt-0.5" />
+            <span className="break-words whitespace-pre-wrap">{errorMessage}</span>
           </div>
         )}
 
@@ -151,8 +144,13 @@ export default function SpotifyPage() {
             className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl bg-[#1DB954] hover:bg-[#1ed760] text-black font-bold text-sm transition-all shadow-md disabled:opacity-50"
           >
             <LogIn size={18} />
-            {loginMutation.isPending ? 'Waiting for Spotify authorization...' : 'Connect with Spotify (Secure Web Login)'}
+            {loginMutation.isPending ? 'Waiting for Spotify API access...' : 'Connect with Spotify (Web Player test)'}
           </button>
+          {loginMutation.isPending && (
+            <p className="text-xs text-on-surface-variant text-center">
+              In the Spotify window, open a playlist or start/skip a track if the automatic token check is rejected.
+            </p>
+          )}
 
           <div className="relative flex py-2 items-center">
             <div className="flex-grow border-t border-outline-variant/30" />
@@ -395,7 +393,12 @@ export default function SpotifyPage() {
                       </div>
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-on-surface truncate">{pl.name}</p>
-                        <p className="text-xs text-on-surface-variant truncate">{pl.trackCount} tracks</p>
+                        <p
+                          className="text-xs text-on-surface-variant truncate"
+                          title={pl.trackCountError || undefined}
+                        >
+                          {typeof pl.trackCount === 'number' ? `${pl.trackCount} tracks` : 'Track count unavailable'}
+                        </p>
                       </div>
                     </div>
                   ))}

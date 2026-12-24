@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useUIStore, usePlayerStore, useTogetherStore, useLibraryStore, EQ_BAND_LABELS, EQ_PRESETS } from '../store';
+import { APP_VERSION } from '../lib/appVersion';
 import { usePlayer } from '../lib/usePlayer';
 
 type SettingsTab = 'general' | 'playback' | 'accounts' | 'data';
@@ -758,7 +759,7 @@ export default function SettingsPage() {
                 <Info className="text-primary" size={20} />
                 <div>
                   <h2 className="text-base font-semibold text-on-surface">TuneRust</h2>
-                  <p className="text-xs text-on-surface-variant">Version 1.2.1 • Tauri + Rust services</p>
+                  <p className="text-xs text-on-surface-variant">Version {APP_VERSION} • Tauri + Rust services</p>
                 </div>
               </div>
               <button
