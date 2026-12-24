@@ -115,6 +115,7 @@ declare global {
         getSegments: (videoId: string) => Promise<Array<{ start: number; end: number; category: string }>>;
       };
       discord: {
+        getStatus: () => Promise<{ configured: boolean }>;
         setActivity: (track: {
           title: string;
           artist: string;
@@ -122,7 +123,7 @@ declare global {
           thumbnail?: string;
           duration?: number;
           position?: number;
-        } | null) => Promise<{ ok: boolean }>;
+        } | null) => Promise<{ ok: boolean; configured?: boolean; error?: string }>;
       };
       storage: {
         getState: () => Promise<{
@@ -837,7 +838,9 @@ export function usePlayerEvents() {
     const discordApi = window.electronAPI?.discord;
     if (!discordApi) return;
     if (!discordRpcEnabled || !currentTrack || !isPlaying) {
-      discordApi.setActivity(null).catch(() => {});
+      discordApi.setActivity(null).catch((error: unknown) => {
+        console.warn('Could not clear Discord Rich Presence:', error);
+      });
       return;
     }
     const { position, duration } = usePlayerStore.getState();
@@ -850,7 +853,9 @@ export function usePlayerEvents() {
         duration: duration || currentTrack.duration,
         position,
       })
-      .catch(() => {});
+      .catch((error: unknown) => {
+        console.warn('Could not update Discord Rich Presence:', error);
+      });
   }, [currentTrack, isPlaying, discordRpcEnabled]);
 
   // Sync Windows SMTC / Linux MPRIS metadata & hardware media keys

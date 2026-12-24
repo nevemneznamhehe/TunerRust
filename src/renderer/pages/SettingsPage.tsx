@@ -33,11 +33,13 @@ function SettingToggle({
   description,
   checked,
   onToggle,
+  disabled = false,
 }: {
   label: string;
   description: string;
   checked: boolean;
   onToggle: () => void;
+  disabled?: boolean;
 }) {
   return (
     <div className="flex items-center justify-between gap-4 p-3 rounded-xl bg-surface-container-high">
@@ -48,7 +50,8 @@ function SettingToggle({
       <button
         type="button"
         onClick={onToggle}
-        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+        disabled={disabled}
+        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
           checked ? 'bg-primary' : 'bg-surface-container-highest'
         }`}
         aria-label={label}
@@ -106,6 +109,7 @@ export default function SettingsPage() {
   const [aiStatus, setAiStatus] = useState<string | null>(null);
   const [ytConnected, setYtConnected] = useState(false);
   const [ytStatusMsg, setYtStatusMsg] = useState<string | null>(null);
+  const [discordConfigured, setDiscordConfigured] = useState(false);
   const [updateStatus, setUpdateStatus] = useState<{
     checking: boolean;
     text?: string;
@@ -113,6 +117,12 @@ export default function SettingsPage() {
   }>({ checking: false });
 
   useEffect(() => {
+    window.electronAPI?.discord
+      ?.getStatus()
+      .then((status) => setDiscordConfigured(status.configured))
+      .catch((error: unknown) => {
+        console.error('Could not load Discord Rich Presence status:', error);
+      });
     window.electronAPI?.scrobble
       ?.getStatus()
       .then((status) => {
@@ -306,8 +316,13 @@ export default function SettingsPage() {
             <h2 className="text-sm font-semibold text-on-surface">Desktop Integrations</h2>
             <SettingToggle
               label="Discord Rich Presence"
-              description="Show the current track on your Discord status"
-              checked={discordRpcEnabled}
+              description={
+                discordConfigured
+                  ? 'Show the current track on your Discord status'
+                  : 'Unavailable in this build. Configure DISCORD_CLIENT_ID to enable.'
+              }
+              checked={discordConfigured && discordRpcEnabled}
+              disabled={!discordConfigured}
               onToggle={() => setDiscordRpcEnabled(!discordRpcEnabled)}
             />
             <div className="flex items-center justify-between p-3 rounded-xl bg-surface-container-high">

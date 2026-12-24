@@ -18,7 +18,7 @@ The old Electron main-process implementation remains in `src/main` as a migratio
 
 The active React app provides the desktop shell, local library scanning and metadata, local playback through the WebView audio engine, favorites and playlists, a TuneRust-native Marketplace, LRCLIB lyrics, SponsorBlock lookup, podcasts/RSS, settings, and local monthly/yearly listening recaps. The Rust bridge includes public YouTube Music search, home/category feeds, collection lookup, radio suggestions, and stream resolution with a SHA-256-verified yt-dlp fallback. The fallback helper is downloaded for the current platform during `npm run dev` or `npm run build`, then bundled with the app. Recaps record listening events from this version onward; older aggregate play totals cannot be reconstructed into past periods.
 
-YouTube Music account sign-in is not implemented; playback falls back to yt-dlp when anonymous InnerTube stream resolution is blocked. Last.fm login and scrobbling use the mobile-session flow: users sign in with their Last.fm username and password, while the app supplies its own API key and secret at build time. Release maintainers must configure `LASTFM_API_KEY` and `LASTFM_SECRET` as build environment variables (or GitHub Actions secrets); users do not enter API credentials. Spotify Web Player login, saved tracks, playlists, and YouTube Music track matching are connected to the Rust bridge. Spotify account statistics, AI translation, Discord presence, Together Mode, backups, and M3U import/export are not connected to the Rust bridge. Feature parity with ArchiveTune Desktop is incomplete.
+YouTube Music account sign-in is not implemented; playback falls back to yt-dlp when anonymous InnerTube stream resolution is blocked. Last.fm login and scrobbling use the mobile-session flow: users sign in with their Last.fm username and password, while the app supplies its own API key and secret at build time. Release maintainers must configure `LASTFM_API_KEY` and `LASTFM_SECRET` as build environment variables (or GitHub Actions secrets); users do not enter API credentials. Spotify Web Player login, saved tracks, playlists, and YouTube Music track matching are connected to the Rust bridge. Discord Rich Presence is implemented but requires a TuneRust Discord Application ID at build time. Spotify account statistics, AI translation, Together Mode, backups, and M3U import/export are not connected to the Rust bridge. Feature parity with ArchiveTune Desktop is incomplete.
 
 This repository addresses upstream ArchiveTune requests:
 * **[#584: Linux version (flatpak/appimage)](https://github.com/rukamori/ArchiveTune/issues/584)**
@@ -46,11 +46,16 @@ Each release includes its GPL-3.0 license and MIT notices; GitHub also provides 
 | Spotify login, Liked Songs, playlists, and track matching | Web Player/manual credentials via an undocumented Spotify GraphQL API |
 | Last.fm login and scrobbling | Rust bridge implemented; requires build-time app credentials |
 | Last.fm account statistics | Rust port pending |
-| AI translation, Discord presence, Together Mode, M3U, and backups | Rust port pending |
+| Discord Rich Presence | Rust bridge implemented; requires a build-time Discord Application ID and Discord desktop client |
+| AI translation, Together Mode, M3U, and backups | Rust port pending |
 
 ### Spotify connection
 
 The current connection flow opens Spotify Web Player for sign-in and uses the resulting session to read Liked Songs and playlists through Spotify's undocumented internal GraphQL API. It does not require a Spotify Developer Client ID. A manual option accepts an access token or `sp_dc` session cookie; treat these as credentials and never share them. Spotify can change or restrict these private endpoints, and their use may be subject to Spotify's terms. TuneRust resolves selected tracks through YouTube Music; it does not stream audio from Spotify.
+
+### Discord Rich Presence
+
+Discord Rich Presence shows the current track and playback progress while music is playing, and clears when playback is paused or the setting is off. To enable it in a build, configure the public `DISCORD_CLIENT_ID` from a Discord Application you own as a build environment variable (or a GitHub Actions repository variable). No bot token or client secret is needed. If the variable is missing, the setting remains unavailable in that build.
 
 TuneRust checks the latest release in `nevemneznamhehe/TunerRust` at startup and from **Settings → Check Updates**, then links to that GitHub release. This is a release notification, not an automatic download or installer: users must download and install the release themselves.
 

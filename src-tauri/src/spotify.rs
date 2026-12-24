@@ -915,6 +915,32 @@ async fn spotify_graphql(
             ));
         }
 
+        if response.status() == StatusCode::UNAUTHORIZED {
+            // Spotify token expired mid-request. Refresh once and retry the call.
+            let fresh_token = match valid_access_token(state, store).await {
+                Ok(token) => token,
+                Err(error) => return Err(format!("{operation}: {error}")),
+            };
+            let response = client
+                .post(url.clone())
+                .bearer_auth(&fresh_token)
+                .header("Accept", "application/json")
+                .header("User-Agent", WEB_USER_AGENT)
+                .header("App-Platform", "WebPlayer")
+                .header("Origin", "https://open.spotify.com")
+                .header("Referer", "https://open.spotify.com/")
+                .json(&body)
+                .send()
+                .await
+                .map_err(|error| format!("Could not contact Spotify for {operation}: {error}"))?;
+            if response.status() == StatusCode::UNAUTHORIZED {
+                return Err(format!(
+                    "{operation} failed (HTTP 401): Spotify access token expired. Reconnect your Spotify account."
+                ));
+            }
+            return parse_spotify_response(response, &operation).await;
+        }
+
         if response.status() == StatusCode::TOO_MANY_REQUESTS {
             let retry_after_header = response
                 .headers()
@@ -956,22 +982,28 @@ async fn spotify_graphql(
             continue;
         }
 
-        let payload = response_json(response, &operation).await?;
-        if let Some(message) = payload
-            .get("errors")
-            .and_then(Value::as_array)
-            .and_then(|errors| errors.first())
-            .and_then(|error| error.get("message"))
-            .and_then(Value::as_str)
-        {
-            return Err(format!("{operation} failed: {message}"));
-        }
+        let payload = parse_spotify_response(response, &operation).await?;
         return Ok(payload);
     }
 
     Err(format!(
         "{operation} was rate limited after bounded retries."
     ))
+}
+
+async fn parse_spotify_response(response: Response, operation: &str) -> Result<Value, String> {
+    let payload = response_json(response, &operation).await?;
+    if let Some(message) = payload
+        .get("errors")
+        .and_then(Value::as_array)
+        .and_then(|errors| errors.first())
+        .and_then(|error| error.get("message"))
+        .and_then(Value::as_str)
+    {
+        Err(format!("{operation} failed: {message}"))
+    } else {
+        Ok(payload)
+    }
 }
 
 async fn valid_access_token(state: &SpotifyState, store: &Store) -> Result<String, String> {

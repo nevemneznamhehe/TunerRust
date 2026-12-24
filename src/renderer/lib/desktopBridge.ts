@@ -114,6 +114,7 @@ const desktopApi = {
     getSegments: (videoId: string) => call('sponsorblock:getSegments', videoId),
   },
   discord: {
+    getStatus: () => call<{ configured: boolean }>('discord:getStatus'),
     setActivity: (track: JsonRecord | null) => call('discord:setActivity', track),
   },
   storage: {

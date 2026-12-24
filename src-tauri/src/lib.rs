@@ -1,3 +1,4 @@
+mod discord;
 #[cfg(test)]
 #[allow(dead_code)]
 mod iced_app;
@@ -114,6 +115,8 @@ async fn backend_invoke(
                 .map_err(|error| format!("Could not locate TuneRust resources: {error}"))?;
             spotify::resolve_track(argument(&args, 0)?, &resource_dir).await
         }
+        "discord:getStatus" => Ok(discord::status()),
+        "discord:setActivity" => discord::set_activity(argument(&args, 0)?),
         "app:checkUpdates" => updates::check().await,
         "stats:getRecap" => store.get_recap(argument(&args, 0)?, argument(&args, 1)?),
         "marketplace:getCatalog" => Ok(marketplace::catalog()),
