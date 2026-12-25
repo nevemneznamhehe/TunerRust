@@ -124,5 +124,5 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${FILES[@]}" --clobber
           else
-            gh release create "$TAG" "${FILES[@]}" --title "TuneRust $TAG (Windows & Linux)" --generate-notes --notes "$NOTES"
+            gh release create "$TAG" "${FILES[@]}" --title "TuneRust $TAG (Windows & Linux)" --generate-notes
           fi
