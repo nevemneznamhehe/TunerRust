@@ -120,11 +120,7 @@ jobs:
             echo "Expected both a Linux AppImage and a Windows installer in downloaded artifacts." >&2
             exit 1
           fi
-
-          FILES+=(LICENSE LICENSE-MIT)
-
-          NOTES="TuneRust is distributed under GPL-3.0-only. The full source for this exact release is available at https://github.com/${GH_REPO}/tree/${TAG} and in GitHub's automatically generated source archives. The release includes the GPL license and the retained MIT notice for MIT-licensed portions."
-
+          
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${FILES[@]}" --clobber
           else
