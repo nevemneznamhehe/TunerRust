@@ -24,6 +24,7 @@ async fn backend_invoke(
     store: tauri::State<'_, storage::Store>,
     lastfm_state: tauri::State<'_, lastfm::LastFmState>,
     spotify_state: tauri::State<'_, spotify::SpotifyState>,
+    discord_state: tauri::State<'_, discord::DiscordState>,
 ) -> Result<Value, String> {
     match channel.as_str() {
         "player:play" => Ok(serde_json::json!({"ok": false, "fallback": true})),
@@ -116,7 +117,7 @@ async fn backend_invoke(
             spotify::resolve_track(argument(&args, 0)?, &resource_dir).await
         }
         "discord:getStatus" => Ok(discord::status()),
-        "discord:setActivity" => discord::set_activity(argument(&args, 0)?),
+        "discord:setActivity" => discord::set_activity(&discord_state, argument(&args, 0)?),
         "app:checkUpdates" => updates::check().await,
         "stats:getRecap" => store.get_recap(argument(&args, 0)?, argument(&args, 1)?),
         "marketplace:getCatalog" => Ok(marketplace::catalog()),
@@ -185,7 +186,7 @@ pub fn run() {
 }
 
 pub fn run_tauri() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
@@ -197,14 +198,22 @@ pub fn run_tauri() {
             let store = storage::Store::open(data_path)?;
             let lastfm_state = lastfm::LastFmState::new(store.get_lastfm_session()?);
             let spotify_state = spotify::SpotifyState::new(store.get_spotify_session()?)?;
+            let discord_state = discord::DiscordState::new();
             app.manage(store);
             app.manage(lastfm_state);
             app.manage(spotify_state);
+            app.manage(discord_state);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![backend_invoke])
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("error while running TuneRust");
+
+    app.run(|app_handle, event| {
+        if matches!(event, tauri::RunEvent::Exit) {
+            app_handle.state::<discord::DiscordState>().shutdown();
+        }
+    });
 }
 
 #[cfg(test)]

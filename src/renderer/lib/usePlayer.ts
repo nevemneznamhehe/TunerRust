@@ -629,6 +629,7 @@ export function usePlayer() {
     }
     setPosition(seconds);
     broadcastTogetherSnapshot(seconds);
+    syncDiscordPresence(seconds);
   }, [setPosition]);
 
   const skipNext = useCallback(async () => {
@@ -823,9 +824,38 @@ export function usePlayer() {
 }
 
 let globalEventsRegistered = false;
+let discordPresenceActive = false;
+
+function syncDiscordPresence(positionOverride?: number) {
+  const discordApi = window.electronAPI?.discord;
+  if (!discordApi) return;
+  const { currentTrack, isPlaying, discordRpcEnabled, position, duration } =
+    usePlayerStore.getState();
+  if (!discordRpcEnabled || !currentTrack || !isPlaying) {
+    if (!discordPresenceActive) return;
+    discordPresenceActive = false;
+    discordApi.setActivity(null).catch((error: unknown) => {
+      console.warn('Could not clear Discord Rich Presence:', error);
+    });
+    return;
+  }
+  discordPresenceActive = true;
+  discordApi
+    .setActivity({
+      title: currentTrack.title,
+      artist: currentTrack.artist,
+      album: currentTrack.album,
+      thumbnail: currentTrack.thumbnail,
+      duration: duration || currentTrack.duration,
+      position: positionOverride ?? position,
+    })
+    .catch((error: unknown) => {
+      console.warn('Could not update Discord Rich Presence:', error);
+    });
+}
 
 export function usePlayerEvents() {
-  const { currentTrack, isPlaying, discordRpcEnabled, setPosition, setDuration } = usePlayerStore();
+  const { currentTrack, isPlaying, duration, discordRpcEnabled, setPosition, setDuration } = usePlayerStore();
   const { skipNext, skipPrev, pause, resume, seek } = usePlayer();
 
   // Broadcast state to Together Mode LAN listeners on track / playback changes
@@ -833,30 +863,11 @@ export function usePlayerEvents() {
     broadcastTogetherSnapshot();
   }, [currentTrack, isPlaying]);
 
-  // Sync Discord Rich Presence on track/play state changes
+  // Sync Discord Rich Presence on track, duration, or play state changes
+  const roundedDuration = Math.floor(duration || 0);
   useEffect(() => {
-    const discordApi = window.electronAPI?.discord;
-    if (!discordApi) return;
-    if (!discordRpcEnabled || !currentTrack || !isPlaying) {
-      discordApi.setActivity(null).catch((error: unknown) => {
-        console.warn('Could not clear Discord Rich Presence:', error);
-      });
-      return;
-    }
-    const { position, duration } = usePlayerStore.getState();
-    discordApi
-      .setActivity({
-        title: currentTrack.title,
-        artist: currentTrack.artist,
-        album: currentTrack.album,
-        thumbnail: currentTrack.thumbnail,
-        duration: duration || currentTrack.duration,
-        position,
-      })
-      .catch((error: unknown) => {
-        console.warn('Could not update Discord Rich Presence:', error);
-      });
-  }, [currentTrack, isPlaying, discordRpcEnabled]);
+    syncDiscordPresence();
+  }, [currentTrack, isPlaying, roundedDuration, discordRpcEnabled]);
 
   // Sync Windows SMTC / Linux MPRIS metadata & hardware media keys
   useEffect(() => {
